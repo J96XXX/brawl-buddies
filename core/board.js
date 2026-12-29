@@ -20,6 +20,7 @@
         ink:0,points:0,stats:{wins:0,taken:0,dealt:0}})
       s.order.push(id)
     }
+    B.startAid(s)
     B.initRadio(s,roleSeed)
     B.initEvent(s)
     refill(s,'chest');refill(s,'supply')
@@ -120,7 +121,7 @@
   }
   B.command=(s,id,c)=>{
     if(!c||!Number.isInteger(id)||!s.players[id]||s.phase==='end') return false
-    if(c.type==='signal'||c.type==='vote')return B.radioAct(s,id,c)
+    if(c.type==='signal'||c.type==='discuss'||c.type==='vote')return B.radioAct(s,id,c)
     const p=B.active(s)
     if(c.type==='key' && (s.phase==='play'||(s.phase==='remote'&&p.id===id))){
       const k=c.k
