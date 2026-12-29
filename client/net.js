@@ -34,7 +34,16 @@
       catch{return fail('中继地址无效')}
       const socket=ws
       let welcomed=false,last=-1,epoch
-      timeout=setTimeout(()=>socket.close(),8500)
+      // Some mobile stacks never deliver close after a broken link.
+      function watch(ms){
+        clearTimeout(timeout)
+        timeout=setTimeout(()=>{
+          if(stopped||socket!==ws)return
+          lost({code:1006})
+          try{socket.close()}catch{}
+        },ms)
+      }
+      watch(8500)
       ws.onopen=()=>ws===socket&&send({type:'hello',edition:2,stage:3,kind,code,profile,rules,token})
       ws.onmessage=e=>{
         if(stopped||socket!==ws) return
@@ -55,18 +64,20 @@
         }
         if(p.type==='state'&&welcomed&&p.seq>last){
           clearTimeout(timeout)
+          if(p.game&&p.game.phase!=='end'&&p.members?.some(m=>m.online))watch(8000)
           const first=!ready
           if(first&&retry)onStatus('已重连 · '+(seat<0?'观战中':'P'+(seat+1)+' 已接管'))
           retry=0;ready=true;last=p.seq
           onState(p,seat,first)
         }
       }
-      ws.onclose=e=>{
+      ws.onclose=lost
+      function lost(e){
         if(stopped||socket!==ws)return
         ws=null;ready=false
         clearTimeout(timeout)
         if(e.reason==='Resumed elsewhere')return fail('此席位已在其他设备接管')
-        if(e.code===1000 || e.code===1008 || seat===null || ++retry>7) return fail('连接已关闭，请检查中继地址或重新加入')
+        if(e.code===1000 || e.code===1008 || (seat===null&&kind!=='resume') || ++retry>7) return fail('连接已关闭，请检查中继地址或重新加入')
         onStatus('连接中断，正在重连 · '+retry)
         attempt=setTimeout(open,Math.min(5000,500*2**retry))
       }
