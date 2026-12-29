@@ -25,6 +25,15 @@
     if(p.bag.length>=5) p.bag.shift()
     p.bag.push(id)
   }
+  // Compact transient cues are separate from the rules and survive sparse snapshots.
+  B.visual=(s,kind,source,target,x,y)=>{
+    const tile=B.maps[s.rules.map].tiles
+    const from=tile[source.pos],to=tile[target.pos]
+    s.cues??=[]
+    s.cues.push({kind,n:(s.cueId=(s.cueId||0)+1),tick:s.tick,id:target.id,
+      x:from.x,y:from.y,tx:x??to.x,ty:y??to.y})
+    if(s.cues.length>12)s.cues.shift()
+  }
   B.block = (s,p)=>{
     if(!p.shield&&!p.sleep) return false
     p.shield=false
@@ -32,7 +41,7 @@
     return true
   }
   B.hit = (s,p,amount,source=-1,dry=false) => {
-    if(!p.hp || B.block(s,p)) return 0
+    if(!p.hp || B.protected(s,source,p.id) || B.block(s,p)) return 0
     const n=Math.min(amount,p.hp)
     p.hp-=n
     p.stats.taken+=n
@@ -41,6 +50,7 @@
     p.keys-=loss
     s.drops[p.pos]=(s.drops[p.pos]||0)+loss
     B.note(s,p.name+(p.hp?' −'+n+' 体力':' 被击倒')+(loss?' · 掉落 '+loss+' 钥匙':''),'hit',p.id)
+    B.visual(s,p.hp?'hit':'ko',p,p)
     if(!p.hp) p.shield=false
     return n
   }
@@ -59,7 +69,7 @@
     if(kind==='wish') return ['rest','jump',...s.rules.enabled]
     if(kind==='self') return [p.id]
     const area=B.reach(s,p,kind==='cone')
-    const targets=s.players.filter(a=>a.id!==p.id && a.hp && (kind==='enemy'||area.has(a.pos))).map(a=>a.id)
+    const targets=s.players.filter(a=>a.id!==p.id && a.hp && !B.protected(s,p.id,a.id) && (kind==='enemy'||area.has(a.pos))).map(a=>a.id)
     return kind==='cone'?(targets.length?[p.id]:[]):targets
   }
   B.use=(s,p,index,target)=>{
@@ -71,12 +81,15 @@
     p.shield=false
     p.bag.splice(index,1)
     B.note(s,p.name+' · '+B.items[item][0],'power',p.id)
+    if(['smash','nova','comet'].includes(item))B.visual(s,item,p,q)
     if(B.items[item][2]==='enemy' && B.block(s,q)) return true
     switch(item){
       case 'smash': case 'nova': B.hit(s,q,30,p.id);break
       case 'burst':
-        for(const a of s.players) if(a!==p && area.has(a.pos))
+        for(const a of s.players) if(a!==p && a.hp && area.has(a.pos)&&!B.protected(s,p.id,a.id)){
+          B.visual(s,'burst',p,a)
           B.hit(s,a,30-7*Math.max(0,area.get(a.pos)-1),p.id)
+        }
         break
       case 'comet': B.hit(s,q,10,p.id);break
       case 'rover':
@@ -86,7 +99,7 @@
       case 'cloud':
         s.clouds.push({pos:q.pos,owner:p.id,life:3});B.hit(s,q,6,p.id,true);break
       case 'pull':
-        for(const a of s.players) if(a!==p && a.hp && area.has(a.pos) && !B.block(s,a)) {
+        for(const a of s.players) if(a!==p && a.hp && area.has(a.pos) && !B.protected(s,p.id,a.id) && !B.block(s,a)) {
           const n=Math.min(a.keys,7)
           a.keys-=n;p.keys+=n
           if(a.bag.length) B.give(p,a.bag.splice(Math.floor(B.rand(s)*a.bag.length),1)[0])
@@ -122,13 +135,14 @@
     let k=s.inputs[p.id]|s.taps[p.id]
     s.taps[p.id]=0
     if(p.bot){
-      const q=s.players.find(a=>a.hp&&a!==p)
+      const q=s.players.find(a=>a.hp&&a!==p&&!B.allies(s,a.id,p.id))
       const t=tiles[q?q.pos:p.pos]
       k=B.distance(r,t)<30?16:B.steer(r,t.x,t.y)
     }
     r.x=B.clamp(r.x+11*(!!(k&2)-!!(k&1)),0,1200)
     r.y=B.clamp(r.y+11*(!!(k&8)-!!(k&4)),0,660)
     if((k&16)||!s.left){
+      B.visual(s,'explode',p,p,r.x,r.y)
       for(const a of s.players) if(B.distance(tiles[a.pos],r)<155) B.hit(s,a,14,p.id)
       s.rover=null
       B.phase(s,p.hp?'turn':'pause',p.hp?300:18)

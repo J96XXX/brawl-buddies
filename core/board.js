@@ -16,16 +16,17 @@
       const profile=profiles[id], bot=!profile||!!profile.bot
       const look=B.profile(profile,id)
       if(!profile) look.name+=' AI'
-      s.players.push({...look,id,bot,hp:30,keys:15,pos:map(s).start,bag:[B.pick(s,B.normal)],cups:0,
+      s.players.push({...look,id,bot,team:rules.teams?id%rules.teams:-1,hp:30,keys:15,pos:map(s).start,bag:[B.pick(s,B.normal)],cups:0,
         ink:0,points:0,stats:{wins:0,taken:0,dealt:0}})
       s.order.push(id)
     }
+    B.initEvent(s)
     refill(s,'chest');refill(s,'supply')
     if(rules.mode==='mini') B.beginMini(s)
     else B.prepare(s)
     return s
   }
-  const goal=s=>s.rules.mode==='board' && s.players.some(a=>a.cups>=s.rules.target)
+  const goal=s=>s.rules.mode==='board' && (s.rules.teams?B.standings(s):s.players).some(a=>a.cups>=s.rules.target)
   function mist(s,p) {
     for(const c of s.clouds) if(c.pos===p.pos) B.hit(s,p,6,c.owner,true)
   }
@@ -36,7 +37,8 @@
     s.steps=s.die=0
     if(!p.hp){
       p.hp=30;p.pos=map(s).start
-      B.note(s,p.name+' 满血返航','heal',p.id)
+      B.note(s,p.name+' 满血返航','revive',p.id)
+      B.visual(s,'revive',p,p)
     }
     if(p.ink>0){p.ink--;B.hit(s,p,4,p.inker)}
     mist(s,p)
@@ -49,16 +51,17 @@
       B.note(s,p.name+' 捡起散落钥匙','coin',p.id)
     }
     if(p.pos===s.chest){
-      if(p.keys>=40){
-        p.keys-=40;p.cups++;refill(s,'chest')
+      if(B.payChest(s,p)){
+        refill(s,'chest')
         B.note(s,p.name+' 开箱赢得奖杯！','win',p.id)
-      } else B.note(s,'宝箱还差 '+(40-p.keys)+' 把钥匙')
+      } else B.note(s,'宝箱还差 '+(40-B.balance(s,p))+' 把钥匙')
     }
     if(p.pos===s.supply){
       const item=B.pick(s,B.special)
       B.give(p,item);refill(s,'supply')
       B.note(s,p.name+' 获得 '+B.items[item][0],'power',p.id)
     }
+    B.crossEvent(s,p)
     mist(s,p)
     if(!p.hp||!claim) return
     if(tile.type==='jet'){
@@ -70,7 +73,7 @@
     if(tile.group){
       const land=s.lands[tile.group]
       if(!land) B.phase(s,'claim',180)
-      else if(land.owner!==p.id){
+      else if(land.owner!==p.id&&!B.allies(s,land.owner,p.id)){
         const owner=s.players[land.owner]
         if(land.drain==='hp'){
           const n=B.hit(s,p,4,owner.id)
@@ -93,6 +96,10 @@
         const key=B.pick(s,B.normal)
         B.give(p,key); B.note(s,'获得 '+B.items[key][0],'power',p.id);break
       }
+      case 'mail':
+        s.patrol.dir*=-1;B.note(s,'邮鸮改变巡航方向','wing',p.id);break
+      case 'chill':
+        s.flood=false;B.note(s,'冷却完成 · 全场安全','wave',p.id);break
       case 'valve':
         s.wind=!s.wind
         B.note(s,'汽阀换挡 · '+(s.wind?'涡轮加速':'涡轮产钥匙'),'power',p.id);break
@@ -118,6 +125,7 @@
     if(s.phase==='turn'){
       if(c.type==='use') return B.use(s,p,c.index,c.target)
       if(c.type==='roll'){
+        s.rolledAt=s.tick
         s.steps=s.die=1+Math.floor(B.rand(s)*8)
         B.note(s,p.name+' 掷出 '+s.die+' 点','roll',id)
         B.phase(s,'walk',15)
@@ -141,6 +149,7 @@
       for(const p of s.players) if(p.pos===s.beast.pos) B.hit(s,p,30,s.beast.owner)
     }
     s.mini=null
+    B.roundEvent(s)
     B.prepare(s)
   }
   B.tick=s=>{

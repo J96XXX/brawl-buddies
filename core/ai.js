@@ -2,7 +2,7 @@
   const B=globalThis.BB
   function route(s,p) {
     const tiles=B.maps[s.rules.map].tiles
-    const goal=p.keys>=40?s.chest:s.supply
+    const goal=B.balance(s,p)>=40?s.chest:s.supply
     const queue=tiles[p.pos].next.map(to=>({to,at:to}))
     const visited=new Set()
     for(const {to,at} of queue){
@@ -20,10 +20,10 @@
     if(p.bot && !p.used && !p.locked) {
       for(let i=p.bag.length-1;i>=0;i--){
         const key=p.bag[i]
-        if(key==='heal'&&p.hp>21 || key==='swap'&&p.keys>=40) continue
-        const opts=B.options(s,p,key)
+        if(key==='heal'&&p.hp>21 || key==='swap'&&B.balance(s,p)>=40) continue
+        const opts=B.options(s,p,key).filter(id=>id===p.id||typeof id!=='number'||!B.allies(s,p.id,id))
         if(!opts.length) continue
-        const target=key==='wish'&&p.keys>=40?'jump':B.pick(s,opts)
+        const target=key==='wish'&&B.balance(s,p)>=40?'jump':B.pick(s,opts)
         if(send({type:'use',index:i,target})){
           if(s.phase==='turn') B.phase(s,'turn',200)
           return

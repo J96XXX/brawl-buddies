@@ -266,3 +266,171 @@ canvas{width:min(100cqw,181.81cqh);aspect-ratio:1200/660;display:block;touch-act
 .result .winner svg{animation:float 4s ease-in-out infinite}
 @media(hover:hover){.menu .big:enabled:hover{transform:skew(-6deg) translateY(-2px) scale(1.04)}}
 .menu .big:enabled:active{transform:skew(-6deg) translateY(3px) scale(.96)}
+
+/* Season two */
+.guide{width:min(96vw,530px)}
+.guideArt{background:radial-gradient(ellipse at center,#726af5,#362788);border-radius:20px;box-shadow:inset 0 0 0 2px #a5abff55}
+.guideArt svg{width:100%;max-height:26dvh;animation:pop .45s ease-out}
+.guideSteps{display:flex;justify-content:center;gap:7px;margin:10px 0}
+.step{height:21px;width:16px;position:relative}
+.step::before{content:"";position:absolute;inset:7px 0;border-radius:9px;background:#857aca}
+.step.lit{width:32px}
+.step.lit::before{background:var(--gold)}
+.guide>h2{color:var(--gold)}
+.guide>p{line-height:1.7;margin:9px 0 18px;min-height:5em}
+.guide .options .cta{flex:2;white-space:nowrap;padding:0 12px 4px}
+.lobby{width:min(100%,1190px);grid-template-columns:40% minmax(0,1fr);gap:3%;padding:clamp(16px,2vw,28px);max-height:calc(100dvh - 116px)}
+.lobby .rules,.lobby .seats{gap:11px}
+.lobby .chip{padding:7px 6px}
+.lobby .minis{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lobby .minis .chip{font-size:clamp(12px,1vw,14px);padding:6px 2px;min-height:38px;border-radius:10px}
+.lobby .mapCard{flex-direction:column;gap:4px;font-size:14px;padding:6px;transition:border-color .18s,transform .16s}
+.mapCard .plan{width:100%;border-radius:9px;padding:2px}
+.mapCard .plan svg{height:clamp(48px,8.5vh,77px);width:100%}
+.mapCard.selected{box-shadow:0 0 0 1px var(--gold),inset 0 -4px #381c68;border-color:var(--gold);background:#58419d}
+.lobby .desc{font-size:13px;min-height:1.45em}
+.lobby .numbers select{margin-top:3px;padding:6px}
+.teamRule{display:flex;gap:10px;align-items:center}
+.difficulty small{flex:0 0 auto}
+.launch{position:sticky;bottom:0;z-index:2;padding:3px 0 8px;background:linear-gradient(transparent,#241e5b 72%)}
+.launch .cta{width:100%;height:52px}
+#teamStrip{display:flex;flex:none;gap:5px;justify-content:center;max-width:100%;font-size:clamp(11px,1vw,15px);flex-wrap:wrap}
+#teamStrip span,.teamTable>div{border-left:5px solid var(--team);border-radius:6px;background:#191443dc;color:var(--team);padding:3px 12px}
+.teamTable{margin:15px auto 0;text-align:left}
+.teamTable>div{display:flex;gap:12px;align-items:center;margin:4px auto;padding:6px 11px;font-size:14px}
+.teamTable>div b{color:var(--team)}
+.teamTable>div span{margin-left:auto;color:white}
+.teamTable h3,.records h3{text-align:left;font-size:16px;margin:0 0 6px}
+.records>div{animation:place .38s var(--delay,0s) cubic-bezier(.24,.91,.28,1.2) backwards}
+.records>div:first-of-type{border-color:var(--gold);background:#673d87}
+@keyframes place{from{opacity:0;transform:translateX(18px) scale(.95)}}
+.pageTitle,.match .field,.match .hud,.menu,.intro p{animation:revealed .34s ease-out}
+@keyframes revealed{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+.intro{overflow:hidden auto;isolation:isolate}
+.intro::before{content:"";background:linear-gradient(120deg,transparent 37%,#ffffff28 45%,transparent 56%);position:absolute;inset:0;animation:light 2s .18s both ease-out;pointer-events:none}
+@keyframes light{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.actions .cta:active,.chip:active,.pad button:active{filter:saturate(1.4) brightness(1.32);box-shadow:inset 0 4px 7px #10133169}
+.pads{flex:none}
+.pad .arrows,.pad button.fire{flex-shrink:0}
+.pad button{touch-action:none}
+@media(max-width:1020px){
+ .lobby .minis{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .lobby .difficulty .chip{font-size:13px}
+ .lobby .member{font-size:13px}
+ .lobby .mapCard{font-size:13px}
+ .lobby .modes .chip{font-size:14px}
+}
+@media(max-width:780px),(max-aspect-ratio:4/5){
+ .lobby{gap:16px}
+ .lobby .difficulty small{font-size:12px}
+ .lobby .minis .chip{font-size:12px;min-height:40px}
+ .mapCard .plan svg{height:45px}
+ .lobby .mapCard{font-size:12px}
+ .lobby .teamRule small{font-size:12px}
+ .lobby .member{min-height:54px;padding:6px 3px}
+ .lobby .cta{height:47px}
+ .teamTable>div{font-size:12px;gap:6px;padding:5px}
+ .guide{padding:18px}
+ .guide>p{font-size:14px}
+ .guide h2{font-size:21px}
+ #teamStrip span{padding:2px 6px;border-left-width:3px}
+ .pad{min-width:0}
+ .pad .arrows{gap:3px}
+ .pad .arrows button{width:clamp(40px,12vw,59px)}
+ .pads:has(.pad:nth-child(2)) .arrows button{width:clamp(25px,7vw,38px)}
+ .pads:has(.pad:nth-child(2)) .fire{width:clamp(34px,10vw,54px);font-size:12px}
+ .match{padding-bottom:max(10px,env(safe-area-inset-bottom));padding-right:max(1.5vw,env(safe-area-inset-right));padding-left:max(1.5vw,env(safe-area-inset-left))}
+ .match.arena .pads:not(:has(.pad:nth-child(2))) .pad{justify-content:space-evenly;padding:10px 5px}
+ .pads:not(:has(.pad:nth-child(2))) button{min-height:54px}
+}
+@media(max-width:540px){
+ .lobby{max-height:calc(100dvh - 118px)}
+ .match{gap:clamp(4px,1.3dvh,12px)}
+ .match .field{margin:auto;max-height:69vw}
+ .match #actions,.match .pads{margin-top:0}
+ .pad .fire{width:68px}
+ .badge{padding:3px 1px}
+ .badge small{font-size:9px}
+ .hud{padding-right:128px}
+ .hud h2{flex-shrink:1}
+ .hud span{font-size:11px}
+ .intro{padding:12px 9px}
+ .intro h2{font-size:19px}
+ .intro p{font-size:13px}
+ .intro strong{font-size:11px}
+ .field .intro{max-height:100%;width:98%}
+ #hint{padding:0 6px}
+ .lobby .minis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .launch{bottom:-10px}
+}
+@media(max-width:380px){
+ .guide .options .cta{font-size:15px}
+ .guide header{margin-bottom:8px}
+ .badge small{letter-spacing:-.3px}
+ .inLobby #toolbar .round,.playing #toolbar .round{font-size:10px}
+ .pad .arrows{gap:1px}
+ .lobby .mapCard{font-size:11px}
+}
+@media(max-height:590px) and (orientation:landscape){
+ .lobby{max-height:calc(100dvh - 60px)}
+ .pageTitle{padding-right:160px}
+ .lobby .minis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .guideArt svg{max-height:22dvh}
+ .guide>p{min-height:0;font-size:13px;margin:3px 0 7px}
+ .guideSteps{margin:1px 0}
+ .guide header{margin-bottom:6px}
+ .guide h2{font-size:17px}
+ .guide{padding:11px 17px}
+ .guide .options .cta{font-size:16px;height:41px}
+ .match{gap:2px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
+ .match .field{max-height:none;flex:1;min-height:0}
+ .match.arena .pads:not(:has(.pad:nth-child(2))) .pad{padding:2px 6px;justify-content:space-between}
+ .pads:not(:has(.pad:nth-child(2))) button{min-height:38px}
+ .pads:has(.pad:nth-child(3)) .arrows button{width:clamp(22px,3.9vw,38px);font-size:18px}
+ .pads:has(.pad:nth-child(3)) .fire{font-size:11px;width:clamp(34px,5.5vw,55px)}
+ .pads:has(.pad:nth-child(3)){gap:3px}
+ .pads:has(.pad:nth-child(3)) .pad{padding:1px;gap:2px}
+ .pads:has(.pad:nth-child(3)) .arrows{gap:1px}
+ .pad span{width:auto}
+ #teamStrip{font-size:10px}
+ #teamStrip span{padding:1px 5px}
+ .badge{padding:2px}
+ .intro{padding:7px 12px}
+ .intro p{font-size:12px}
+ .intro strong{font-size:11px}
+ .match.arena:has(.intro) .pads,.match.arena:has(.intro) #hint{display:none}
+ .match.arena:has(.intro) .field{max-height:none}
+ .match .arrows button:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+@media(orientation:portrait) and (min-height:625px) and (max-width:780px){
+  .pads:not(:has(.pad:nth-child(2))) .pad{padding:8px 5%;display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+  .pads:not(:has(.pad:nth-child(2))) .arrows{
+    --key:clamp(37px,5.8dvh,55px);
+    display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:1px;
+    background:radial-gradient(circle,#4643a1 18%,#18194d 22%,transparent 24%);touch-action:none
+  }
+  .pads:not(:has(.pad:nth-child(2))) .arrows button{width:var(--key);height:var(--key);min-height:0}
+  .arrows [data-k="1"]{grid-area:2/1}
+  .arrows [data-k="4"]{grid-area:1/2}
+  .arrows [data-k="2"]{grid-area:2/3}
+  .arrows [data-k="8"]{grid-area:3/2}
+  .pads:not(:has(.pad:nth-child(2))) span{order:0;max-width:105px;justify-self:center}
+  .pads:not(:has(.pad:nth-child(2))) .fire{width:clamp(68px,20vw,100px);height:auto;aspect-ratio:1;border-radius:50%}
+}
+@media(orientation:landscape) and (max-height:590px){
+ .pads:has(.pad:nth-child(3)) .pad::before{content:"P" attr(data-seat);font-size:10px;color:#a7dbff}
+ .pads:has(.pad:nth-child(3)) .arrows button{width:clamp(20px,3.6vw,34px)}
+ .pads:has(.pad:nth-child(3)) .fire{width:clamp(30px,5vw,50px)}
+ .inLobby #toolbar .round{font-size:12px}
+ .pageTitle{padding-right:142px}
+}
+@media(orientation:portrait) and (max-height:700px){
+ .match:has(.pad:nth-child(5)) .badge .avatar{display:none}
+ .match:has(.pad:nth-child(5)) .pad span{font-size:9px}
+ .match:has(.pad:nth-child(5)) .pad{padding:1px 0}
+ .match:has(.pad:nth-child(5)) .arrows{gap:1px}
+ .match:has(.pad:nth-child(5)){gap:3px}
+ .match:has(.intro) .pads,.match:has(.intro) #hint{display:none}
+}

@@ -1,8 +1,20 @@
 (() => {
   const B=globalThis.BB
   let ctx, master, playing=0, music=0, last=0, beats=0
+  let scene=''
+  const tracks={
+    home:[.205,220,[0,7,12,null,16,14,7,12,5,12,17,null,21,17,12,14,9,16,21,null,19,16,12,7,7,14,19,null,23,19,14,11]],
+    port:[.186,196,[0,4,9,12,7,null,14,11,5,9,12,17,14,9,7,null]],
+    post:[.23,247,[0,7,14,19,12,null,9,11,5,12,16,21,19,14,11,null]],
+    candy:[.163,174,[0,12,7,15,12,19,15,12,5,null,17,12,8,15,12,7]],
+    arcade:[.136,196,[0,7,12,7,15,null,12,19,3,15,19,15,10,17,14,7]],
+    medal:[.245,262,[0,4,7,12,16,19,24,null,5,9,12,17,19,null,12,null]]
+  }
   const effects={click:[540,815],coin:[855,1180,1710],ding:[640,815],hit:[164,80,42],roll:[242,336,281,533],
     power:[292,440,660,880],win:[440,554,660,880,1108,1320],shield:[800,1000,770],heal:[330,440,494,660],
+    land:[310,650],miss:[240,91],score:[670,925],fire:[285,98],dash:[494,756],
+    ko:[367,245,123,62],revive:[392,494,587,784],explode:[149,85,55,44],nova:[1020,710,405,141],
+    smash:[170,62,98],burst:[127,94,123,74],wing:[880,734,880],wave:[313,466,294,385],
     ready:[440,440,660],go:[880,1320],beat:[215,430],tap:[360]}
   function tone(freq,duration,delay=0,volume=.1,type='triangle'){
     if(!ctx||!B.sound.on||playing>=24) return
@@ -26,7 +38,7 @@
     },
     play(name){
       const seq=effects[name]||effects.ding
-      seq.forEach((f,i)=>tone(f,name==='win'?.34:.16,i*(name==='win'?.091:.05),.18,name==='hit'?'sawtooth':'triangle'))
+      seq.forEach((f,i)=>tone(f,name==='win'?.34:.16,i*(name==='win'?.091:.05),.18,['hit','explode','smash','burst','fire'].includes(name)?'sawtooth':'triangle'))
     },
     update(s){
       if(!ctx || !this.on) return
@@ -44,11 +56,15 @@
       }
       last=0
       if(!this.music||t<music||document.hidden) return
-      music=t+.205
-      const seq=[0,7,12,0,16,14,7,12,5,12,17,0,21,17,12,14,9,16,21,0,19,16,12,7,7,14,19,0,23,19,14,11]
+      const next=!s?'home':['rank','end'].includes(s.phase)?'medal':
+        ['intro','count','play'].includes(s.phase)?'arcade':s.rules.map
+      if(next!==scene){scene=next;beats=0}
+      const [speed,root,seq]=tracks[scene]||tracks.home
+      music=t+speed
       const n=beats++%seq.length
-      if(n%4===0) tone(110*Math.pow(2,seq[n-n%8]/12),.49,0,.085,'sine')
-      if(n%8!==3)tone(220*Math.pow(2,seq[n]/12),.29,0,.048)
+      if(n%4===0)tone(root*.5*Math.pow(2,seq[n-n%8]/12),speed*2.4,0,.086,'sine')
+      if(seq[n]!=null)tone(root*Math.pow(2,seq[n]/12),speed*1.52,0,.048,scene==='post'?'sine':'triangle')
+      if(scene==='arcade'&&n%4===2)tone(75,.12,0,.092)
     }
   }
 })()

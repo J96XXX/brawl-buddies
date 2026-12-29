@@ -44,8 +44,8 @@
       positions.set(id,q)
       return q
     }
-    const a=1-Math.pow(.018,Math.min(.06,frame)*6)
-    last.speed=Math.min(1,Math.hypot(x-last.x,y-last.y)/12)
+    const a=1-Math.exp(-frame*(mode==='board'?13:31))
+    last.speed=Math.min(1,Math.hypot(x-last.x,y-last.y)/(mode==='board'?45:12))
     last.x+=(x-last.x)*a;last.y+=(y-last.y)*a
     return last
   }
@@ -53,6 +53,7 @@
     const a=point(p.id,x,y),im=sprite(p),c=B.colors[p.color]
     const bob=Math.sin(clock*5+p.id)*.05
     const bounce=animations[p.id]||0
+    if(mode==='board'&&a.speed>.7&&Math.random()<.22)burst(a.x,a.y+10,'#f5ffe7ae',1)
     animations[p.id]=Math.max(0,bounce-frame*3)
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(size/60,size/60)
     circle(0,17,27,'#1209428a',null,0,9)
@@ -85,8 +86,8 @@
       circle(p.x,p.y,p.t*9,p.color)
     }
   }
-  const icons={keys:'⚿',item:'?',land:'⚑',hurt:'ϟ',heal:'+',empty:'·',start:'★',valve:'⚙',jet:'»'}
-  const fills={keys:'#ffd34c',item:'#ba87ff',land:'#4dd9ee',hurt:'#ff566d',heal:'#63efab',empty:'#8fa9e8',start:'#fff0b8',valve:'#ff98be',jet:'#5ca7ff'}
+  const icons={mail:'✉',chill:'❄',keys:'⚿',item:'?',land:'⚑',hurt:'ϟ',heal:'+',empty:'·',start:'★',valve:'⚙',jet:'»'}
+  const fills={mail:'#ffad5c',chill:'#9affff',keys:'#ffd34c',item:'#ba87ff',land:'#4dd9ee',hurt:'#ff566d',heal:'#63efab',empty:'#8fa9e8',start:'#fff0b8',valve:'#ff98be',jet:'#5ca7ff'}
   function dock(s,a,i) {
     const {x,y,type,group}=a
     const owner=s.lands[group]?.owner
@@ -121,13 +122,15 @@
   function board(s){
     const map=B.maps[s.rules.map],tiles=map.tiles
     // Floating island rims beneath the track.
-    const islands=[[280,341,265,230],[897,344,272,228],[588,349,212,163]]
+    B.boardFX.prepare(s,frame)
+    const {islands,sky,base,rim,floor}=map.art
     for(const [x,y,w,h] of islands) {
       circle(x,y+32,w,'#302375','#1b1451',7,h)
       circle(x,y+18,w,'#5141ae','#7e68db',4,h)
-      circle(x,y,w,gradient('#4942b7','#2379b5'),aqua,5,h)
+      circle(x,y,w,gradient(sky,base),rim,5,h)
     }
-    for(const [x,y,w,h] of islands)circle(x,y,w-8,'#3e53a8',null,0,h-8)
+    for(const [x,y,w,h] of islands)circle(x,y,w-8,floor,null,0,h-8)
+    B.boardFX.props(s)
     for(const [weight,color] of [[39,ink],[30,'#aaa4f0'],[19,'#665abe']]){
       for(const t of tiles)for(const id of t.next){
         const a=tiles[id]
@@ -141,6 +144,7 @@
     }
     tiles.forEach((t,i)=>dock(s,t,i))
     prize(tiles[s.chest],true);prize(tiles[s.supply],false)
+    B.boardFX.environment(s)
     if(s.beast){
       const t=tiles[s.beast.pos]
       circle(t.x,t.y,36,'#608dff',ink,4,23)
@@ -162,12 +166,7 @@
       circle(x,y,155,'#ff565b33','#fe536d',4);circle(x,y,22,'#413583',ink,4)
       text('!',x,y,27,yellow)
     }
-    if(s.phase==='walk'&&s.tick-s.since<13&&s.steps===s.die){
-      const v=s.tick-s.since
-      ctx.save();ctx.translate(600,325);ctx.rotate((12-v)*.48)
-      box(-57,-57,114,114,25,'#fff9df',ink,8);text(v<7?1+v:s.die,0,0,70,ink,null)
-      ctx.restore()
-    }
+    B.boardFX.finish(s)
   }
   function lane(y,c='#5546bd',h=56){
     box(12,y-h/2,976,h,12,c,'#16164b',3)
@@ -292,13 +291,24 @@
       })
     }
   }
+  B.paint={get ctx(){return ctx},get clock(){return clock},get fraction(){return fraction},
+    ink,yellow,aqua,circle,box,line,text,gradient,actor,point,burst,positions,ground,
+    shake:power=>{shake=Math.max(shake,power)}}
   function mini(s) {
     const m=s.mini
     if(s.phase==='play'&&previousTick!==s.tick){
       let cue=''
       for(const a of m.actors){
         const old=previousActors.get(a.id),pt=positions.get(a.id)
-        if(old && pt && ((!old.out&&a.out)||a.cooldown>old.cooldown)){
+        if(pt && a.cue && old?.cue!==a.cue.t && m.t-a.cue.t<=4){
+          const damage=a.cue.type==='miss'
+          burst(pt.x,pt.y,damage?'#ff424e':a.cue.type==='score'?yellow:aqua,damage?17:7)
+          if(!s.players[a.id].bot){
+            cue=damage?'hit':a.cue.type
+            if(damage){shake=.43;animations[a.id]=1}
+          }
+        }
+        if(!B.customScenes.has(m.id)&&old && pt && ((!old.out&&a.out)||a.cooldown>old.cooldown)){
           const damage=a.out||['storm','traffic'].includes(m.id)||a.score<old.score
           burst(pt.x,pt.y,damage?'#ff7494':yellow,damage?19:9)
           animations[a.id]=1
@@ -307,13 +317,13 @@
             if(damage)shake=.44
           }
         }
-        previousActors.set(a.id,{cooldown:a.cooldown,score:a.score,out:a.out})
+        previousActors.set(a.id,{cue:a.cue?.t,cooldown:a.cooldown,score:a.score,out:a.out})
       }
       if(cue&&m.id!=='beat')B.sound.play(cue)
     }
     ctx.save();ctx.beginPath();ctx.roundRect(0,0,1000,600,36);ctx.clip()
     scenes[m.id](m,s)
-    if(!['math','beat','dig'].includes(m.id)){
+    if(!B.customScenes.has(m.id)&&!['math','beat','dig'].includes(m.id)){
       for(const a of m.actors) if(!a.out) {
         const p=s.players[a.id]
         actor(p,a.x,a.y,55,a.id===m.holder,a.cooldown&&['traffic','storm'].includes(m.id))
@@ -322,13 +332,18 @@
       }
     }
     ctx.restore()
+    if(s.phase==='play'&&m.t<12){
+      ctx.save();ctx.globalAlpha=1-m.t/12
+      text('出 发 !',500,263-m.t*7,73+m.t*2,yellow);ctx.restore()
+    }
     if(s.phase==='count'){
       circle(500,300,98+Math.sin(clock*6)*9,'#1b1353df',yellow,9)
       text(Math.ceil(s.left/20),500,293,117,yellow)
     }
   }
   let last=0,mode=''
-  B.draw=(canvas,s,time)=>{
+  B.draw=(canvas,s,time,focus=[])=>{
+    B.paint.focus=focus
     const isMini=['count','play','intro'].includes(s.phase)
     const w=isMini?1000:1200,h=isMini?600:660
     const tag=isMini?s.mini.id:'board'
@@ -347,7 +362,7 @@
       shake-=frame*3
     }
     if(previousTick!==s.tick)changedAt=clock
-    fraction=s.phase==='play'?Math.min(1,(clock-changedAt)*20):0
+    fraction=['walk','play'].includes(s.phase)?Math.min(1,(clock-changedAt)*20):0
     if(isMini)mini(s)
     else board(s)
     previousTick=s.tick

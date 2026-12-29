@@ -21,4 +21,82 @@
       x,y,type,group:group||'', next:[({22:0,29:13,35:21})[i] ?? i+1,...(extra[i]||[])]
     }))
   }
+})();
+
+(() => {
+  const B=globalThis.BB
+  Object.assign(B.maps.port,{
+    event:{...B.maps.port.event,type:'jet',hint:'停在粉色汽阀切换全场涡轮，经过蓝箭头加速或得钥匙。'},
+    art:{sky:'#4942b7',base:'#2379b5',rim:'#51ffff',floor:'#3e53a8',
+      islands:[[280,341,265,230],[897,344,272,228],[588,349,212,163]]}
+  })
+  function map(data,points,links){
+    data.tiles=points.map(([x,y,type,group=''],i)=>({
+      x,y,type,group,next:links[i]||[(i+1)%points.length]
+    }))
+    return data
+  }
+  B.maps.post=map({
+    name:'云海邮局',start:0,outer:23,
+    chest:[4,7,11,15,20,25,29],supply:[2,5,10,13,18,24,31],
+    event:{type:'patrol',name:'巡航邮鸮',origin:6,steps:4,hint:'邮鸮每轮沿外环巡航四格，撞上击倒。停在信封格可令它掉头。'},
+    art:{sky:'#6693ef',base:'#534cbc',rim:'#ffeeb5',floor:'#6c83cf',
+      islands:[[256,318,207,213],[579,215,223,170],[943,315,198,217],[621,476,292,126]]}
+  },[
+    [113,421,'start'],[95,314,'item'],[155,216,'keys'],[250,139,'land','a'],
+    [355,178,'land','a'],[455,110,'heal'],[570,74,'mail'],[689,105,'keys'],
+    [792,176,'item'],[906,122,'hurt'],[1017,178,'keys'],[1102,277,'land','b'],
+    [1087,389,'land','b'],[1015,485,'mail'],[916,557,'heal'],[806,509,'item'],
+    [711,574,'hurt'],[592,545,'keys'],[481,583,'mail'],[380,524,'land','c'],
+    [270,563,'land','c'],[194,487,'keys'],[231,391,'item'],
+    [280,282,'hurt'],[401,283,'item'],[500,222,'keys'],[614,242,'heal'],
+    [722,305,'hurt'],[848,260,'mail'],[956,320,'keys'],[849,399,'item'],
+    [616,414,'keys'],[480,430,'hurt'],[364,373,'heal']
+  ],{2:[3,23],12:[13,29],22:[0],25:[26,5],28:[9],29:[30],30:[15,27],17:[18,31],31:[32,27],33:[22,24]})
+  B.maps.candy=map({
+    name:'晶糖工厂',start:0,outer:24,
+    chest:[3,8,12,16,20,25,28,31],supply:[2,7,10,14,19,23,27,33],
+    event:{type:'tide',name:'沸糖浪潮',low:[1,4,7,10,13,16,19,22,24,27,30,33],damage:7,
+      hint:'偶数轮糖浆淹没波纹格，涨潮和经过各扣 7 体力。停在雪花格可提前冷却。'},
+    art:{sky:'#bd4889',base:'#823773',rim:'#ffd0af',floor:'#9c478a',
+      islands:[[240,325,181,245],[600,161,253,107],[600,495,253,109],[960,325,181,245]]}
+  },[
+    [121,504,'start'],[117,384,'keys'],[110,261,'item'],[121,145,'heal'],
+    [234,91,'hurt'],[349,103,'land','a'],[469,106,'land','a'],[589,111,'keys'],
+    [710,103,'chill'],[832,98,'item'],[954,89,'keys'],[1077,145,'land','b'],
+    [1085,264,'land','b'],[1082,383,'keys'],[1073,504,'item'],[962,566,'hurt'],
+    [837,557,'keys'],[719,551,'heal'],[597,554,'chill'],[477,559,'keys'],
+    [365,558,'hurt'],[245,567,'land','c'],[260,454,'land','c'],[254,333,'item'],
+    [260,217,'keys'],[398,224,'chill'],[530,224,'item'],[665,224,'keys'],
+    [797,224,'heal'],[936,219,'item'],[930,337,'keys'],[935,453,'hurt'],
+    [780,422,'item'],[610,420,'keys'],[451,428,'heal']
+  ],{2:[3,24],7:[8,27],12:[13,29],17:[18,32],22:[23,0],23:[0,24],26:[27,6],29:[30,11],30:[31,13],31:[32,15],33:[34,18],34:[23,20]})
+  B.initEvent=s=>{
+    const e=B.maps[s.rules.map].event
+    if(e.type==='patrol')s.patrol={pos:e.origin,dir:1}
+    if(e.type==='tide')s.flood=false
+  }
+  B.roundEvent=s=>{
+    const {event:e,outer}=B.maps[s.rules.map]
+    if(e.type==='patrol'){
+      const patrol=s.patrol
+      for(let i=0;i<e.steps;i++){
+        patrol.pos=(patrol.pos+outer+patrol.dir)%outer
+        for(const p of s.players)if(p.pos===patrol.pos)B.hit(s,p,30)
+      }
+      B.note(s,'邮鸮巡航至 #'+patrol.pos,'wing')
+    }
+    if(e.type==='tide'){
+      s.flood=s.round%2===0
+      if(s.flood)for(const p of s.players)if(e.low.includes(p.pos))B.hit(s,p,e.damage)
+      B.note(s,s.flood?'糖浆涨潮 · 避开波纹格':'糖浆退去 · 全线畅行','wave')
+    }
+  }
+  B.crossEvent=(s,p)=>{
+    const e=B.maps[s.rules.map].event
+    if(s.patrol?.pos===p.pos)B.hit(s,p,30)
+    if(s.flood&&e.low.includes(p.pos))B.hit(s,p,e.damage)
+  }
+  B.eventLabel=s=>s.patrol?'邮鸮 #'+s.patrol.pos+(s.patrol.dir>0?' 顺行':' 逆行'):
+    s.rules.map==='candy'?(s.flood?'沸糖 −7':'糖浆冷却'):'涡轮 '+(s.wind?'+2 步':'+3 钥匙')
 })()

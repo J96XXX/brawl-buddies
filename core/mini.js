@@ -8,6 +8,7 @@
       s.pool=s.pool.filter(k=>k!==id)
       s.chosen=null
     }
+    delete s.pattern
     const m = s.mini={id,t:0,duel:!!duel, actors:(duel || s.order).map((id,i)=>({
       id,x:500+190*Math.cos(i*2*Math.PI/s.players.length),y:300+190*Math.sin(i*2*Math.PI/s.players.length),
       k:0, down:0, score:0, cooldown:0
@@ -69,6 +70,7 @@
       s.awards.push({name,ids,value:max})
     }
     s.podium=s.players.slice().sort((a,b)=>b.cups-a.cups || b.points-a.points || b.keys-a.keys || a.id-b.id).map(p=>p.id)
+    if(s.rules.teams)s.teamPodium=B.standings(s)
     B.phase(s,'end',0)
     B.note(s,'星港加冕','win',s.podium[0])
   }

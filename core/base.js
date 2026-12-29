@@ -25,6 +25,8 @@
       p.y = B.clamp(p.y,45,555)
     }
   }
+  B.level=(s,easy,normal,hard)=>s.rules.difficulty===0?easy:s.rules.difficulty===2?hard:normal
+  B.pulse=(m,a,type)=>{a.cue={t:m.t,type}}
   B.register = plugin => { B.minis[plugin.id] = plugin }
   B.names = ['橘力','薄荷','桃桃','伏特','阿莓','墨团','啵比','栗宝']
   B.colors = ['#ff913a','#35e2bf','#ff79ab','#ffdc43','#b494ff','#6f9bff','#ff5b5d','#beed52']
@@ -34,11 +36,13 @@
     return {hero, color:B.num(p.color,0,7,hero), hat:B.num(p.hat,0,3),
       name:typeof p.name === 'string' && p.name.trim() ? [...p.name.trim()].slice(0,10).join('') : B.names[hero]}
   }
+  B.classic=['push','pass','traffic','storm','race','dig','math','beat']
   B.rules = (raw={}) => {
     const available = Object.keys(B.minis)
     const enabled = available.filter(id=>Array.isArray(raw.enabled) && raw.enabled.includes(id))
     return {size:B.num(raw.size,4,8), rounds:B.num(raw.rounds,1,30,5), target:B.num(raw.target,1,10,3),
-      mode:raw.mode==='mini'?'mini':'board', map:typeof raw.map==='string'&&Object.hasOwn(B.maps,raw.map)?raw.map:'port',
+      teams:[2,4].includes(raw.teams)?raw.teams:0,friendly:raw.friendly===true,
+      difficulty:B.num(raw.difficulty,0,2,1),mode:raw.mode==='mini'?'mini':'board', map:typeof raw.map==='string'&&Object.hasOwn(B.maps,raw.map)?raw.map:'port',
       enabled:enabled.length ? enabled : available}
   }
   B.note = (s, msg, sound='ding', id=-1) => {

@@ -21,7 +21,7 @@
       try{ws=new WebSocket(url.replace(/\/+$/,'')+'/'+code)}
       catch{return fail('中继地址无效')}
       timeout=setTimeout(()=>ws.close(),8500)
-      ws.onopen=()=>send({type:'hello',kind,code,profile,rules,token})
+      ws.onopen=()=>send({type:'hello',edition:2,kind,code,profile,rules,token})
       ws.onmessage=e=>{
         if(stopped) return
         const p=B.wire.decode(e.data,true)

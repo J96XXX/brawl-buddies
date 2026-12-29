@@ -28,6 +28,9 @@
     ${resume?.token?btn('online:resume','重回房间 '+esc(resume.code)):''}
     </div>`
   B.help=()=>`<div class="manual">
+    ${btn('guide:0','重看图文教程 '+icon('play'),'cta gold')}
+    ${group('地图事件',Object.values(B.maps).map(m=>'<p><b>'+m.name+'</b>　'+m.event.hint+'</p>').join(''))}
+    ${group('组队规则','<p>按席位循环分队。全队合计钥匙、奖杯和积分，个人背包和体力独立。友伤默认关闭，同队领地始终免费。组队人数不均时，人数较多的一队有总分优势。</p>')}
     ${group('01　登上汽泡星港','<p>每人 30 体力、15 把钥匙。按顺序掷 1–8 点，沿箭头前进，遇岔路选高亮的编号。经过金色宝箱自动花 40 钥匙得 1 杯，经过粉色星箱得超级道具。</p>')}
     ${group('02　巧用格子','<p>金钥匙 +5，绿十字 +10 体力，闪电 −8 体力，问号送道具。经过连片旗帜可占领收取体力或钥匙。粉色齿轮格切换汽阀，经过蓝色 » 获得 3 把钥匙或多走 2 步。</p><p>受伤掉钥匙，体力清零掉四分之一，下次行动满血回码头。每回合投骰前可用一件道具，背包满 5 件后新道具替换最早一件。</p>')}
     ${group('03　争夺星杯','<p>每轮小游戏按名次发钥匙，前两名得道具。比赛名次决定下轮顺序。奖杯达标或轮数用尽时按胜场、输出、承伤追加成就杯，同杯比积分和钥匙。小游戏模式只比积分。</p>')}
@@ -45,12 +48,15 @@
   B.keyNames=['WASD · 空格','方向键 · 回车','IJKL · O','TFGH · Y','小键盘 8456 · 0','上2 左1 下Q 右3 · E','上B 左V 下M 右N · C','上8 左7 下0 右9 · −']
   B.lobby=({kind,me,room,rules:r,profiles,humans})=>{
     const online=!!room,can=!online||room.host===me
+    const classic=online&&(room.classic||r.teams==null)
+    const pool=classic?B.classic:Object.keys(B.minis)
+    const teams=r.teams||0
     const name=online?'联机房间':kind==='solo'?'单人派对':'本地同屏'
     const members=range(0,r.size-1).map(id=>{
       const m=room?.members.find(q=>q.id===id)
       const p=online?m?.profile:id<humans?profiles[id]:null
       const editable=online?id===me:!!p
-      return btn('edit:'+id,avatar(p||B.profile(null,id))+`<span>P${id+1} · ${esc(p?.name??B.names[id])}</span><small>${online?(m?(m.online?(id===room.host?'房主':'已入座'):'离线代打'):'待加入 · AI'):p?B.keyNames[id]:'AI 补位'}</small>`,'member'+(editable?' mine':''),!editable)
+      return btn('edit:'+id,avatar(p||B.profile(null,id))+`<span>${teams?'<b style="color:'+B.teamColors[id%teams]+'">'+B.teamNames[id%teams]+' </b>':''}P${id+1} · ${esc(p?.name??B.names[id])}</span><small>${online?(m?(m.online?(id===room.host?'房主':'已入座'):'离线代打'):'待加入 · AI'):p?B.keyNames[id]:'AI 补位'}</small>`,'member'+(editable?' mine':''),!editable)
     }).join('')
     return `<section class="page"><header class="pageTitle">${btn('exit',icon('back'),'round')}<h2>${name}</h2>
       ${online?btn('copy','房间码 '+room.code+' '+icon('link'),'chip code'):''}</header>
@@ -58,29 +64,37 @@
         <section class="seats"><h3>参赛阵容 <small>${online?'你的席位可换装':'点击真人头像换装'}</small></h3>
           <div class="members">${members}</div>
           ${kind==='local'?select('humans','同屏玩家',humans,2,r.size):''}
+          ${!classic?`<h3>分队与难度</h3>
+          <div class="options">${[0,2,4].map(n=>pick('teams:'+n,n?n+' 组':'个人',teams===n,!can)).join('')}</div>
+          ${teams?`<div class="teamRule">${pick('friendly','道具友伤 · '+(r.friendly?'开':'关'),r.friendly,!can)}
+            <small>${r.size%teams?'人数不均，建议调整人数':'队伍按席号轮流分配'}<br>全队合计钥匙、奖杯与积分</small></div>`:''}
+          <div class="options difficulty"><small>新项目 AI</small>${['轻松','标准','高手'].map((v,n)=>pick('difficulty:'+n,v,r.difficulty===n,!can)).join('')}</div>`:'<p class="sub">兼容房间 · 第一季八项个人赛</p>'}
           ${online?'<div id="chatLog">'+B.chat(room)+'</div>'+btn('chat',icon('chat')+' 聊天 / 表情'):''}
         </section>
         <section class="rules">
           <h3>比赛模式</h3>
-          ${r.mode==='board'&&Object.keys(B.maps).length>1?'<div class="options">'+Object.entries(B.maps).map(([k,v])=>pick('map:'+k,esc(v.name),r.map===k,!can)).join('')+'</div>':''}<div class="options modes">${pick('mode:board',icon('dice')+'图板夺杯',r.mode==='board',!can)}${pick('mode:mini',icon('pad')+'小游戏积分',r.mode==='mini',!can)}</div>
-          <p class="desc">${r.mode==='board'?esc(B.maps[r.map].name)+'　·　收集 40 把钥匙，开宝箱争夺星杯':'连玩选中的竞技项目，累计积分最高者获胜'}</p>
+          <div class="options modes">${pick('mode:board',icon('dice')+'图板夺杯',r.mode==='board',!can)}${pick('mode:mini',icon('pad')+'小游戏积分',r.mode==='mini',!can)}</div>
+          ${!classic&&r.mode==='board'?`<div class="options maps">${Object.keys(B.maps).map(id=>B.mapCard(id,r.map===id,can)).join('')}</div>`:''}
+          <p class="desc">${r.mode==='board'?B.maps[r.map].event.hint:'连玩选中的竞技项目，累计积分最高者获胜'}</p>
           <div class="options numbers">${select('size','总人数',r.size,4,8,!can)}${r.mode==='board'?select('target','目标奖杯',r.target,1,10,!can):''}${select('rounds','轮次上限',r.rounds,1,30,!can)}</div>
-          <h3>小游戏池 <small>${r.enabled.length} / ${Object.keys(B.minis).length} 已选</small> ${btn('toggleAll',r.enabled.length===Object.keys(B.minis).length?'只留首项':'全选','plain',!can)}</h3>
-          <div class="minis">${Object.values(B.minis).map(m=>pick('enable:'+m.id,(r.enabled.includes(m.id)?'✓　':'○　')+m.name,r.enabled.includes(m.id),!can)).join('')}</div>
-          ${btn('start',!can?'等待房主开始':'开始派对 '+icon('play'),'cta gold',!can)}
+          <h3>小游戏池 <small>${r.enabled.length} / ${pool.length} 已选</small> ${btn('toggleAll',r.enabled.length===pool.length?'只留首项':'全选','plain',!can)}</h3>
+          <div class="minis">${pool.map(id=>pick('enable:'+id,(r.enabled.includes(id)?'✓ ':'○ ')+B.minis[id].name,r.enabled.includes(id),!can)).join('')}</div>
+          <div class="launch">${btn('start',!can?'等待房主开始':'开始派对 '+icon('play'),'cta gold',!can)}</div>
         </section>
       </div></section>`
   }
   B.chat=room=>room?.chat.slice(-4).map(o=>`<p><b>${esc(o.name)}</b>　${esc(o.text)}</p>`).join('')||'<p class="sub">还没有消息</p>'
   B.chatBox=(room,me)=>`<div class="stack"><div id="messages">${B.chat(room)}</div>
     ${me===-1?'观战中':`<input id="chat" maxlength="80" placeholder="说点什么…"><div class="options">${B.wire.emotes.map((e,i)=>btn('emoji:'+i,e,'plain')).join('')}</div>${btn('send','发送','cta blue')}`}</div>`
+  B.teamStrip=s=>B.standings(s).map(t=>`<span style="--team:${B.teamColors[t.id]}">${B.teamNames[t.id]}
+    ${s.rules.mode==='board'?' ⚿ '+t.keys+' ★ '+t.cups:''} · ${t.points}分</span>`).join('')
   B.badges=s=>{
     const mini=['intro','count','play'].includes(s.phase)
     return s.players.map(p=>{
       const a=mini?s.mini.actors.find(a=>a.id===p.id):null
       const val=mini?(a?(a.out?'出局':Math.round(a.score)+' 分'):'观战'):`<i>♥ ${p.hp}</i>　<b>⚿ ${p.keys}</b>　★ ${p.cups}`
       return `<div style="--p:${colors[p.color]}" class="badge ${!mini&&B.active(s)===p?'current':''}">${avatar(p)}
-        <section><strong>P${p.id+1}　${esc(p.name)}</strong><small>${val}</small></section></div>`
+        <section><strong>P${p.id+1} ${s.rules.teams?'<b style="color:'+B.teamColors[p.team]+'">'+B.teamNames[p.team]+'</b> ':''}${esc(p.name)}</strong><small>${val}</small></section></div>`
     }).join('')
   }
   B.actions=(s,p,own)=>{
@@ -106,8 +120,8 @@
       }).join(''):'<p class="sub">射程内没有对手。</p>'}</div>`)
   }
   B.pads=(ids,local)=>{
-    return ids.map(id=>`<div class="pad" data-id="${id}">
-      <div class="arrows">${[[1,'←'],[4,'↑'],[8,'↓'],[2,'→']].map(([mask,arrow])=>`<button data-k="${mask}">${arrow}</button>`).join('')}</div>
+    return ids.map(id=>`<div class="pad" data-seat="${id+1}" data-id="${id}">
+      <div class="arrows">${[[1,'←'],[4,'↑'],[8,'↓'],[2,'→']].map(([mask,arrow])=>`<button data-k="${mask}" aria-label="P${id+1} ${arrow}">${arrow}</button>`).join('')}</div>
       <span>P${id+1} · ${B.keyNames[local?id:0]}</span>
       <button class="fire" data-k="16">动作</button></div>`).join('')
   }
@@ -116,6 +130,13 @@
       `<i style="left:${i*47%101}%;background:${colors[i%8]};animation-delay:-${i*.36}s;animation-duration:${3+i%6*.45}s"></i>`)
     return '<div class="confetti" aria-hidden="true">'+pieces.join('')+'</div>'
   }
+  function teamTable(s,end){
+    if(!s.rules.teams||s.mini?.duel&&!end)return ''
+    const rows=end?s.teamPodium:B.standings(s)
+    return `<div class="teamTable"><h3>${end?'团队冠军 · '+B.teamNames[rows[0].id]+'队':'团队总榜'}</h3>
+      ${rows.map((t,i)=>`<div style="--team:${B.teamColors[t.id]}"><b>${i+1} · ${B.teamNames[t.id]}</b><small>${t.ids.map(n=>'P'+(n+1)).join(' ')}</small>
+      <span>${s.rules.mode==='board'?t.cups+' 杯　'+t.keys+' 钥匙　':''}${t.points} 积分</span></div>`).join('')}</div>`
+  }
   B.results=(s,host)=>{
     const end=s.phase==='end',duel=s.mini?.duel
     const title=end?'星港颁奖典礼':duel?'单挑结果':B.minis[s.mini.id].name+' · 排名'
@@ -123,15 +144,15 @@
     const champ=s.players[rows[0].id]
     const board=s.rules.mode==='board'
     return `<div class="finish">${end?confetti():''}<section class="panel pop result"><h2>${icon('cup')}${title}</h2>
-      <div class="summary"><div class="winner">${B.art.svg('-320 -270 665 590',B.art.hero(champ))}
-      <h3>${!end&&duel&&!rows[0].cup?'平局 · 不加杯':esc(champ.name)+'　冠军'}</h3>
+      ${teamTable(s,end)}<div class="summary"><div class="winner">${B.art.svg('-320 -270 665 590',B.art.hero(champ))}
+      <h3>${!end&&duel&&!rows[0].cup?'平局 · 不加杯':esc(champ.name)+(s.rules.teams?' · 个人第一':'　冠军')}</h3>
       ${end?s.awards.map(a=>`<p>${a.name} · ${a.ids.map(i=>'P'+(i+1)).join(' / ')} ${board?' +1 杯':''}</p>`).join(''):''}
       </div>
-      <div class="records">${rows.map((r,i)=>{
+      <div class="records">${s.rules.teams?'<h3>个人榜</h3>':''}${rows.map((r,i)=>{
         const p=s.players[r.id]
         const score=end?(board?p.cups+' 杯 · ':'')+p.points+' 积分':r.score+' 分'
         const reward=end?(board?p.keys+' 钥匙':'胜场 '+p.stats.wins):duel?(r.cup?'+1 杯':''):board?'+'+r.keys+' 钥匙 '+(r.item?B.items[r.item][0]:''):'+'+r.points+' 积分'
-        return `<div><b>${i+1}</b>${avatar(p)}<span>P${p.id+1} · ${esc(p.name)}</span><section>${score}<small>${reward}</small></section></div>`
+        return `<div style="--delay:${i*45}ms"><b>${i+1}</b>${avatar(p)}<span>P${p.id+1} · ${esc(p.name)}</span><section>${score}<small>${reward}</small></section></div>`
       }).join('')}</div></div>
       ${end?'<div class="options">'+btn('exit','返回主页')+btn('again',host?'再来一局':'等待房主','cta gold',!host)+'</div>':'<div class="sub">即将继续　<span id="timer"></span></div>'}
       </section></div>`

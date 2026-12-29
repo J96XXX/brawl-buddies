@@ -1,0 +1,32 @@
+(() => {
+  const B=globalThis.BB
+  B.teamNames=['烈阳','海盐','青柠','紫电']
+  B.teamColors=['#ff947c','#7cddff','#afff86','#e0a2ff']
+  B.allies=(s,a,b)=>!!s.rules.teams && a!==b && a%s.rules.teams===b%s.rules.teams
+  B.protected=(s,a,b)=>a>=0 && !s.rules.friendly && B.allies(s,a,b)
+  B.crew=(s,p)=>s.rules.teams?s.players.filter(a=>a.team===p.team):[p]
+  B.balance=(s,p)=>B.crew(s,p).reduce((sum,a)=>sum+a.keys,0)
+  // Keep keys attributable to individual seats. A chest first charges its opener.
+  B.payChest=(s,p)=>{
+    if(B.balance(s,p)<40)return false
+    let due=40
+    for(const member of [p,...B.crew(s,p).filter(a=>a!==p)]){
+      const amount=Math.min(member.keys,due)
+      member.keys-=amount
+      due-=amount
+      if(!due)break
+    }
+    p.cups++
+    return true
+  }
+  B.standings=s=>{
+    const ranks=Array.from({length:s.rules.teams||0},(_,id)=>({id,ids:[],keys:0,cups:0,points:0}))
+    if(!ranks.length)return []
+    for(const p of s.players){
+      const team=ranks[p.team]
+      team.ids.push(p.id)
+      for(const stat of ['keys','cups','points'])team[stat]+=p[stat]
+    }
+    return ranks.sort((a,b)=>b.cups-a.cups||b.points-a.points||b.keys-a.keys||a.id-b.id)
+  }
+})()

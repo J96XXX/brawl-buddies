@@ -6,6 +6,7 @@
   const profiles=B.names.map((_,i)=>B.profile(storage.get('look'+i,i?null:{hat:1}),i))
   let rules=B.rules(storage.get('rules',{})),url=storage.get('relay',B.relayURL)
   let kind='',game=null,room=null,net=null,humans=1,me=0,editing=0,draft
+  let guided=storage.get('guided',false),tour=false
   let stage='',stamp='',lastSound=0,lastBeat='',toastId,lastMsg='',lastPhase=''
   const held=new Map(), sent=new Map()
   B.sound.on=storage.get('sound',true)
@@ -26,7 +27,7 @@
   function reset(){
     stage=stamp=lastPhase=lastBeat='';lastSound=0
     held.clear();sent.clear()
-    show()
+    tour=false;show()
   }
   function home(){
     net?.close()
@@ -44,6 +45,7 @@
     app.innerHTML=B.lobby({kind,room,me,rules,profiles,humans})
     $('.lobby').scrollTop=scroll
     toolbar()
+    if(!guided&&!tour&&me!==-1)click('guide:0')
   }
   function setRules(delta){
     const next=B.rules({...rules,...delta})
@@ -95,6 +97,7 @@
   }
   function paintDraft(){show(dialog('角色装扮',B.outfit(draft),'wide'))}
   function close(){
+    if(tour){storage.set('guided',true);guided=true;tour=false}
     if(stage==='connecting') home()
     else show()
   }
@@ -105,7 +108,8 @@
       case 'solo':case 'local':
         kind=key;humans=key==='local'?2:1;lobby();break
       case 'exit':home();break
-      case 'close':close();break
+      case 'guide':tour=true;show(B.tutorial(i));break
+      case 'skip':case 'close':close();break
       case 'audio':
         storage.set('sound',B.sound.on=!B.sound.on)
         B.sound.wake();toolbar();break
@@ -148,6 +152,9 @@
         else home()
         break
       case 'map':setRules({map:index});break
+      case 'teams':setRules({teams:i,friendly:false});break
+      case 'friendly':setRules({friendly:!rules.friendly});break
+      case 'difficulty':setRules({difficulty:i});break
       case 'mode':setRules({mode:index});break
       case 'enable':{
         const enabled=new Set(rules.enabled)
@@ -156,8 +163,10 @@
         if(!enabled.size)return notify('至少保留一个项目')
         setRules({enabled:[...enabled]});break
       }
-      case 'toggleAll':
-        setRules({enabled:rules.enabled.length===Object.keys(B.minis).length?[rules.enabled[0]]:Object.keys(B.minis)});break
+      case 'toggleAll':{
+        const pool=room&&(room.classic||rules.teams==null)?B.classic:Object.keys(B.minis)
+        setRules({enabled:rules.enabled.length===pool.length?[rules.enabled[0]]:pool});break
+      }
       case 'start':
         if(net) return net.send({type:'start'})
         reset()
@@ -181,12 +190,13 @@
     const pads=s.phase==='remote'?(mine(p)?[p.id]:[]):ids().filter(id=>mini&&s.mini.actors.some(a=>a.id===id))
     const title=mini?B.minis[s.mini.id].name:B.maps[s.rules.map].name
     const rule=mini?B.minis[s.mini.id].rule:''
-    const info=mini?rule:'汽阀 · '+(s.wind?'加速 +2 步':'补给 +3 钥匙')
+    const info=mini?rule:B.eventLabel(s)
     const spectator=me===-1?'观战 · ':net?'P'+(me+1)+' · ':''
     return `<section class="match ${mini?'arena':''}">
       <div class="hud"><h2>${title}</h2><span>${spectator}第 ${s.round} / ${s.rules.rounds} 轮</span>
         <b id="timer"></b>${!mini?'<span class="goal">★ '+s.rules.target+' 杯</span>':''}</div>
       <div id="badges" style="--count:${s.players.length}"></div>
+      ${s.rules.teams?'<div id="teamStrip"></div>':''}
       <div class="field"><canvas aria-label="${title}"></canvas>
       ${s.phase==='intro'?`<section class="intro panel pop"><small>${s.mini.duel?'星杯单挑':'竞技项目'}</small><h2>${title}</h2><p>${rule}</p>
       <strong>${pads.length?pads.map(id=>'P'+(id+1)+'　'+B.keyNames[kind==='local'?id:0]).join('　·　'):'本场观战'}</strong></section>`:''}
@@ -204,6 +214,7 @@
     if(lastPhase!==phase){
       if(lastPhase.startsWith('turn:') && modal.querySelector('[data-do^="use:"]'))show()
       if(s.phase==='play')B.sound.play('go')
+      if(s.phase==='rank'||s.phase==='end'){tour=false;show()}
       lastPhase=phase
     }
     if(stage!==view){
@@ -223,6 +234,7 @@
     if(finish)return
     const nameplate=[phase,s.serial,s.steps,s.mini?.actors.map(a=>a.score).join(','),s.wind,s.players.map(p=>[p.pos,p.hp,p.keys,p.cups,p.bot].join('.')).join('/')].join('|')
     if(nameplate!==stamp){
+      if(s.rules.teams&&(!stamp||!mini))$('#teamStrip').innerHTML=B.teamStrip(s)
       if(!stamp || !mini) $('#badges').innerHTML=B.badges(s)
       else for(const a of s.mini.actors) {
         const label=$('#badges').children[a.id].querySelector('small')
@@ -231,7 +243,7 @@
       }
       if($('#actions'))$('#actions').innerHTML=B.actions(s,p,mine(p))
       if(!mini)$('#hint').textContent=s.phase==='remote'?'遥控星雷 · 方向移动，动作引爆':
-        '涡轮 '+(s.wind?'+2 步':'+3 钥匙')+'　·　'+(s.log.at(-1)?.msg||'经过宝箱消耗 40 钥匙兑换奖杯')
+        B.eventLabel(s)+'　·　'+(s.log.at(-1)?.msg||'经过宝箱消耗 40 钥匙兑换奖杯')
       stamp=nameplate
     }
   }
@@ -267,7 +279,7 @@
       else if(e.code==='Enter' && $('#code'))click('online:join')
       return
     }
-    if(!game||e.repeat)return
+    if(!game||e.repeat||e.target?.tagName==='SELECT')return
     if(game.phase==='turn'&&e.code==='Enter'){e.preventDefault();click('roll');return}
     for(const id of ids()){
       const slot=kind==='local'?id:0
@@ -282,10 +294,22 @@
     if(!el)return
     e.preventDefault()
     el.setPointerCapture(e.pointerId)
-    held.set(e.pointerId,{id:Number(el.closest('.pad').dataset.id),mask:Number(el.dataset.k)})
+    const pad=el.closest('.pad'), arrows=el.closest('.arrows')
+    const rect=arrows?.getBoundingClientRect?.()
+    held.set(e.pointerId,{id:Number(pad.dataset.id),mask:Number(el.dataset.k),
+      area:rect&&rect.height>rect.width*.65?rect:null})
     sync()
   })
-  for(const type of ['pointercancel','pointerup'])document.addEventListener(type,e=>{held.delete(e.pointerId);sync()})
+  // Keep the same captured pointer while a thumb slides through a diagonal.
+  document.addEventListener('pointermove',e=>{
+    const press=held.get(e.pointerId)
+    if(!press?.area)return
+    const {width,height,left,top}=press.area
+    const x=(e.clientX-left)/width-.5,y=(e.clientY-top)/height-.5
+    const mask=(x<-.15?1:x>.15?2:0)|(y<-.15?4:y>.15?8:0)
+    if(press.mask!==mask){press.mask=mask;sync()}
+  })
+  for(const type of ['pointercancel','pointerup','lostpointercapture'])document.addEventListener(type,e=>{held.delete(e.pointerId);sync()})
   window.addEventListener('blur',()=>{held.clear();sync()})
   let time=performance.now(),lag=0
   function frame(now){
@@ -293,13 +317,13 @@
     if(game){
       while(lag>=B.stepMs){
         lag-=B.stepMs
-        if(!net&&game.phase!=='end'&&!modal.querySelector('.manual')&&!modal.querySelector('[data-do="confirmExit"]')){
+        if(!net&&!tour&&game.phase!=='end'&&!modal.querySelector('.manual')&&!modal.querySelector('[data-do="confirmExit"]')){
           B.tick(game);render()
         }
         sync()
       }
       const canvas=$('canvas')
-      if(canvas)B.draw(canvas,game,now)
+      if(canvas)B.draw(canvas,game,now,ids())
     } else lag=0
     B.sound.update(game)
     requestAnimationFrame(frame)
