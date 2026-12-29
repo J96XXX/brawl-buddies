@@ -5,8 +5,17 @@
     set(key,value){try{localStorage.setItem('bb.'+key,JSON.stringify(value))}catch{}}
   }
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  B.relayBase=value=>{
+    if(typeof value!=='string'||!/^wss?:\/\/[^/]/i.test(value)||/[\s\\?#\x00-\x1f\x7f]/.test(value))return ''
+    try{
+      const u=new URL(value)
+      if(!u.hostname||u.username||u.password)return ''
+      return u.href.replace(/\/+$/,'')
+    }catch{return ''}
+  }
   B.newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>alphabet[v%alphabet.length]).join('')
   B.connect=({url,kind,code,profile,rules,token},onState,onStatus,onFail)=>{
+    url=B.relayBase(url)
     let ws,seq=0,stopped=false,retry=0,timeout,attempt,seat=null,ready=false
     const send=p=>{
       if(stopped||ws?.readyState!==1||(!ready&&p.type!=='hello'))return false
@@ -20,7 +29,8 @@
     function fail(reason){close();onFail(reason)}
     function open(){
       if(stopped) return
-      try{ws=new WebSocket(url.replace(/\/+$/,'')+'/'+code)}
+      if(!url)return fail('中继地址无效')
+      try{ws=new WebSocket(url+'/'+code)}
       catch{return fail('中继地址无效')}
       const socket=ws
       let welcomed=false,last=-1,epoch
