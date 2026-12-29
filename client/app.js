@@ -4,7 +4,7 @@
   const app=$('#app'),modal=$('#modal'),bar=$('#toolbar')
   const {btn,icon,esc,dialog,storage}=B
   const profiles=B.names.map((_,i)=>B.profile(storage.get('look'+i,i?null:{hat:1}),i))
-  let rules=B.rules(storage.get('rules',{})),url=storage.get('relay',B.relayURL)
+  let rules=B.rules(storage.get('rules',{})),url=B.relayBase(storage.get('relay',''))||B.relayURL
   let kind='',game=null,room=null,net=null,humans=1,me=0,editing=0,draft
   let clip=0,nextClip=0,auto=false
   function stepClip(delta){
@@ -92,12 +92,17 @@
     }
     if($('#messages'))$('#messages').innerHTML=B.chat(room)
   }
+  function relayAddress(value){
+    const address=B.relayBase(value)
+    if(!address)notify('中继地址需以 wss:// 或 ws:// 开头，可带路径，不能含空格、? 或 #')
+    return address
+  }
   function online(which){
     const previous=storage.get('resume',{})
     const resume=which==='resume'
-    const address=resume?previous.url:$('#url').value.trim()
+    const address=relayAddress(resume?previous.url:$('#url').value)
+    if(!address)return
     const code=resume?previous.code:which==='create'?B.newCode():$('#code').value.toUpperCase().trim()
-    if(!/^wss?:\/\/[^\s/?#]+\/?$/.test(address))return notify('请填写中继地址，如 wss://你的域名')
     if(!B.wire.code.test(code))return notify('请输入六位房间码，字母不含 I、O，数字 2–9')
     storage.set('relay',url=address)
     kind='online';stage='connecting'
@@ -138,9 +143,12 @@
         storage.set('music',B.sound.music=!B.sound.music)
         $('.stack button').textContent='背景音乐　'+(B.sound.music?'开启':'关闭')
         break
-      case 'saveSettings':
-        storage.set('relay',url=$('#url').value.trim())
+      case 'saveSettings':{
+        const address=relayAddress($('#url').value)
+        if(!address)return
+        storage.set('relay',url=address)
         close();notify('设置已保存');break
+      }
       case 'confirmExit':
         show(dialog('离开派对？','<div class="stack"><p>'+(net?'断开后由 AI 暂代，可从主页重连。':'本局进度不会保留。')+'</p>'+btn('exit','确认离开','cta pink')+'</div>'));break
       case 'create':case 'join':
