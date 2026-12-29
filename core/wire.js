@@ -15,7 +15,7 @@
           ['create','join','watch','resume'].includes(p.kind) ? p:null
         case 'config':return p.rules && typeof p.rules==='object' && !Array.isArray(p.rules)?p:null
         case 'look':return p.profile && typeof p.profile==='object'?p:null
-        case 'act':return ['use','roll','claim','route','key','signal','vote'].includes(p.action?.type)?p:null
+        case 'act':return ['use','roll','claim','route','key','signal','discuss','vote'].includes(p.action?.type)?p:null
         case 'chat':return typeof p.text==='string'&&p.text.trim()&&[...p.text].length<=80?p:null
         case 'emote':return this.emotes.includes(p.text)?p:null
         case 'start':case 'again':return p
