@@ -10,13 +10,15 @@
     const bag=s.order.slice(),rng=roleSeed?{seed:roleSeed}:s
     const hidden=[]
     while(hidden.length<spies(s))hidden.push(bag.splice(Math.floor(B.rand(rng)*bag.length),1)[0])
-    s.secret={hidden,signals:{},votes:{},hits:s.order.map(()=>0),damage:s.order.map(()=>0)}
-    s.radio={noise:0,target:target(s,s.rules.rounds),caught:[],cleared:[],heat:s.order.map(()=>0),count:hidden.length}
+    s.secret={hidden,echo:hidden.length===1,signals:{},votes:{},hits:s.order.map(()=>0),damage:s.order.map(()=>0)}
+    s.radio={noise:0,target:target(s,s.rules.rounds),caught:[],cleared:[],heat:s.order.map(()=>0),count:hidden.length,streak:0,history:[]}
   }
   B.privateRadio=(s,id)=>{
     if(!s.secret||!Number.isInteger(id)||!s.players[id]||s.phase==='end')return null
     const {hidden,signals,votes}=s.secret
-    return {spy:hidden.includes(id),signal:signals[id]??null,vote:votes[id]??null}
+    const role={spy:hidden.includes(id),signal:signals[id]??null,vote:votes[id]??null}
+    if(role.spy&&s.secret.echo)role.echo=true
+    return role
   }
   const live=s=>s.players.filter(p=>!s.radio.caught.includes(p.id))
   B.meeting=(s,final)=>{
@@ -32,7 +34,7 @@
     while(seats.length)r.bands[seats.splice(Math.floor(B.rand(s)*seats.length),1)[0]]=i++%r.channels
     const ranks=s.players.slice().sort((a,b)=>b.cups-a.cups||b.points-a.points||b.keys-a.keys||a.id-b.id)
     r.leader=ranks.find(p=>!r.caught.includes(p.id)).id
-    r.sent=0;r.jam=[];r.guard=-1;r.delta=0;r.expel=null;r.tally=[]
+    r.sent=0;r.jam=[];r.trace=-1;r.guard=-1;r.delta=0;r.expel=null;r.tally=[]
     B.phase(s,'signal',300)
     B.note(s,'密频接通 · 请选择行动','sonar')
   }
@@ -41,7 +43,11 @@
     if(!r||r.caught.includes(id)||!Number.isInteger(c.target)||c.round!==s.round)return false
     const {signals,votes,hidden}=s.secret
     if(s.phase==='signal'&&c.type==='signal'&&signals[id]==null){
-      if(hidden.includes(id)?![0,1].includes(c.target):c.target<0||c.target>=r.channels)return false
+      // 0/1 retain their original meaning. 3 + channel routes a single-use echo.
+      const band=c.target-3
+      if(hidden.includes(id)){
+        if(![0,1].includes(c.target)&&!(s.secret.echo&&band>=0&&band<r.channels&&band!==r.bands[id]))return false
+      }else if(c.target<0||c.target>=r.channels)return false
       signals[id]=c.target
     }else if(s.phase==='vote'&&c.type==='vote'&&votes[id]==null){
       const n=c.target
@@ -62,14 +68,22 @@
       if(!hidden.includes(p.id)&&signals[p.id]!=null)votes[signals[p.id]]+=p.id===r.leader?2:1
     }
     r.guard=top(votes)
-    for(const id of hidden)if(signals[id]===1){
-      const band=r.bands[id],gain=2+(id===r.leader?1:0)-(r.guard===band?1:0)
-      if(!r.jam.includes(band))r.jam.push(band)
+    for(const id of hidden)if(signals[id]>0){
+      const real=r.bands[id],echo=signals[id]>=3,band=echo?signals[id]-3:real
+      const blocked=r.guard===band
+      const gain=2+(id===r.leader?1:0)+(r.count===1&&r.streak===1?1:0)-(blocked?1:0)
+      if(echo)s.secret.echo=false
+      if(echo&&blocked)r.trace=real
+      const shown=blocked?real:band
+      if(!r.jam.includes(shown))r.jam.push(shown)
       damage[id]+=gain;r.delta+=gain
     }
     r.jam.sort()
     r.noise+=r.delta
-    for(const p of live(s))if(r.jam.includes(r.bands[p.id]))r.heat[p.id]++
+    r.streak=r.delta?(r.streak||0)+1:0
+    const involved=live(s).filter(p=>r.jam.includes(r.bands[p.id])).map(p=>p.id)
+    for(const id of involved)r.heat[id]++
+    ;(r.history??=[]).push({round:s.round,ids:involved,trace:r.trace>=0})
     r.sent=0
     B.phase(s,'discuss',live(s).some(p=>!p.bot)?200:20)
     B.note(s,r.delta?'发现干扰 +'+r.delta:'频道安静','wave')
@@ -96,7 +110,12 @@
   function decide(s,id){
     const r=s.radio,role=B.privateRadio(s,id)
     if(s.phase==='signal'){
-      if(role.spy)return +(r.final||r.noise+1>=r.target||!r.heat[id]||B.rand(s)<.72)
+      if(role.spy&&role.echo&&(r.final||r.streak||B.rand(s)<.5)){
+        const other=B.bandNames.slice(0,r.channels).map((_,i)=>i).filter(i=>i!==r.bands[id])
+        return 3+B.pick(s,other)
+      }
+      if(role.spy&&r.count===1)return 1
+      if(role.spy)return +(r.final||r.noise+2>=r.target||!r.heat[id]||B.rand(s)<.85)
       const danger=Array(r.channels).fill(0)
       for(const p of live(s))if(!r.cleared.includes(p.id))danger[r.bands[p.id]]+=r.heat[p.id]+B.rand(s)
       return danger.indexOf(Math.max(...danger))

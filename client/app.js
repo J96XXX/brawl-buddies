@@ -347,11 +347,12 @@
     }
   })
   document.addEventListener('keyup',e=>{held.delete(e.code);sync()})
-  function direction(e,rect){
+  function direction(e,rect,previous=0){
     const x=(e.clientX-rect.left)/rect.width-.5,y=(e.clientY-rect.top)/rect.height-.5
-    if(Math.hypot(x,y)<.115)return 0
+    // Hysteresis avoids repeated taps when a thumb rests on a sector boundary.
+    if(Math.hypot(x,y)<(previous ? .09 : .115))return 0
     const dx=Math.abs(x),dy=Math.abs(y)
-    return (dx>dy*.42?(x<0?1:2):0)|(dy>dx*.42?(y<0?4:8):0)
+    return (dx>dy*(previous&3 ? .38 : .44)?(x<0?1:2):0)|(dy>dx*(previous&12 ? .38 : .44)?(y<0?4:8):0)
   }
   document.addEventListener('pointerdown',e=>{
     const el=e.target.closest('[data-k]')||e.target.closest('.arrows')
@@ -370,7 +371,7 @@
   document.addEventListener('pointermove',e=>{
     const press=held.get(e.pointerId)
     if(!press?.area)return
-    const mask=direction(e,press.area)
+    const mask=direction(e,press.area,press.mask)
     if(press.mask!==mask){press.mask=mask;sync()}
   })
   for(const type of ['pointercancel','pointerup','lostpointercapture'])document.addEventListener(type,e=>{held.delete(e.pointerId);sync()})

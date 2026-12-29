@@ -404,18 +404,19 @@ canvas{width:min(100cqw,181.81cqh);aspect-ratio:1200/660;display:block;touch-act
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-@media(orientation:portrait) and (min-height:625px) and (max-width:780px){
-  .pads:not(:has(.pad:nth-child(2))) .pad{padding:8px 5%;display:grid;grid-template-columns:auto 1fr auto;align-items:center}
-  .pads:not(:has(.pad:nth-child(2))) .arrows{
-    --key:clamp(37px,5.8dvh,55px);
-    display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:1px;
-    background:radial-gradient(circle,#4643a1 18%,#18194d 22%,transparent 24%);touch-action:none
-  }
-  .pads:not(:has(.pad:nth-child(2))) .arrows button{width:var(--key);height:var(--key);min-height:0}
+/* Apply the same hit geometry in both orientations. Flex rows ignore grid-area. */
   .arrows [data-k="1"]{grid-area:2/1}
   .arrows [data-k="4"]{grid-area:1/2}
   .arrows [data-k="2"]{grid-area:2/3}
   .arrows [data-k="8"]{grid-area:3/2}
+@media(orientation:portrait) and (max-width:780px){
+  .pads:not(:has(.pad:nth-child(2))) .pad{padding:8px 5%;display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+  .pads:not(:has(.pad:nth-child(2))) .arrows{
+    --key:clamp(28px,min(6.5dvh,13vw),55px);
+    display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:1px;
+    background:radial-gradient(circle,#4643a1 18%,#18194d 22%,transparent 24%);touch-action:none
+  }
+  .pads:not(:has(.pad:nth-child(2))) .arrows button{width:var(--key);height:var(--key);min-height:0}
   .pads:not(:has(.pad:nth-child(2))) span{order:0;max-width:105px;justify-self:center}
   .pads:not(:has(.pad:nth-child(2))) .fire{width:clamp(68px,20vw,100px);height:auto;aspect-ratio:1;border-radius:50%}
 }
@@ -505,16 +506,16 @@ canvas{width:min(100cqw,181.81cqh);aspect-ratio:1200/660;display:block;touch-act
  .ballot,.handoff{margin:4px;padding:6px;gap:6px}
  .handoff .avatar{display:none}
 }
-.pad button.pressed{filter:brightness(1.27);box-shadow:inset 0 4px 6px #25216e99,0 0 9px #82eaff8c;transform:translateY(2px)}
+.pad button.pressed{transition:none;outline:2px solid #bffcff;outline-offset:-3px;filter:brightness(1.27);box-shadow:inset 0 4px 6px #25216e99,0 0 9px #82eaff8c;transform:translateY(2px)}
 @media(pointer:coarse) and (orientation:landscape) and (max-height:590px){
  .arena .pads:not(:has(.pad:nth-child(2))) .pad{
-  position:fixed;inset:auto 1.5vw max(5px,env(safe-area-inset-bottom));background:transparent;
+  position:fixed;inset:auto max(1.5vw,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(1.5vw,env(safe-area-inset-left));background:transparent;
   pointer-events:none;border:none;justify-content:space-between
  }
  .arena .pads:not(:has(.pad:nth-child(2))) .pad span{display:none}
  .arena .pads:not(:has(.pad:nth-child(2))) .arrows{
   --key:clamp(28px,9vh,46px);display:grid;grid-template:repeat(3,var(--key))/repeat(3,var(--key));
-  border-radius:50%;pointer-events:auto;touch-action:none;background:radial-gradient(circle,#51469c,#18194d8a);gap:1px
+  pointer-events:auto;touch-action:none;background:radial-gradient(circle,#51469c,#18194d8a 65%,transparent 70%);gap:1px
  }
  .arena .pads:not(:has(.pad:nth-child(2))) .arrows button{width:var(--key);height:var(--key);min-height:0;font-size:18px}
  .arena .pads:not(:has(.pad:nth-child(2))) .fire{pointer-events:auto;width:clamp(56px,18vh,90px);height:auto;aspect-ratio:1;border-radius:50%}
@@ -528,3 +529,37 @@ canvas{width:min(100cqw,181.81cqh);aspect-ratio:1200/660;display:block;touch-act
 .fork em{font-style:normal;color:#ff9aac}
 .fork small{display:block;font-size:12px;color:#cff7ff}
 @media(max-width:680px){.fork{gap:4px}.fork .chip{padding:4px;font-size:12px}.fork small{font-size:10px}#actions:has(.fork) .choices{flex:1 1 100%}}
+
+/* Reserve a line for four toolbar buttons and keep thumbs clear of the home indicator. */
+.playing #toolbar{right:max(2vw,env(safe-area-inset-right));top:max(7px,env(safe-area-inset-top))}
+.match{padding-top:max(6px,env(safe-area-inset-top))}
+.match .hud h2{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:380px){
+ .match .hud{gap:4px;padding-right:119px}
+ .playing #toolbar{gap:3px}
+ .playing #toolbar .round{font-size:9px}
+ .match .pad:only-child span{display:none}
+ .match .pads .pad:only-child{grid-template-columns:auto auto;justify-content:space-between}
+ .match .badge strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .radioPanel .poll .chip{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
+@media(orientation:portrait) and (max-height:625px){
+ .match{gap:3px}
+ .match .pad:only-child span{display:none}
+ .match .pads .pad:only-child{grid-template-columns:auto auto;justify-content:space-between;padding:4px 5%}
+ .match .badge .avatar{display:none}
+ .match .badge small{word-spacing:normal}
+ .match #hint{font-size:11px}
+ .match.arena .field{flex:1;min-height:0}
+}
+@media(orientation:portrait) and (max-width:365px){
+ .match .pads:has(.pad:nth-child(2)) .pad{gap:2px;padding:2px 0}
+ .match .pads:has(.pad:nth-child(2)) .arrows button{width:clamp(20px,7vw,25px);font-size:16px}
+ .match .pads:has(.pad:nth-child(2)) .fire{width:11vw;font-size:11px}
+}
+@media(orientation:landscape) and (max-height:380px){
+ .match .badge strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .match .hud{padding-right:140px;gap:6px}
+ .match #hint{max-height:2.6em;overflow:auto}
+ .match:has(.intro) .field{max-height:none}
+}
