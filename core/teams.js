@@ -5,6 +5,14 @@
   B.allies=(s,a,b)=>!!s.rules.teams && a!==b && a%s.rules.teams===b%s.rules.teams
   B.protected=(s,a,b)=>a>=0 && !s.rules.friendly && B.allies(s,a,b)
   B.crew=(s,p)=>s.rules.teams?s.players.filter(a=>a.team===p.team):[p]
+  // Compensate the missing partner's shared purse, without granting extra turns.
+  B.startAid=s=>{
+    if(!s.rules.fair||s.rules.mode!=='board'||s.rules.teams!==4||s.players.length%4===0)return
+    for(const p of s.players)if(B.crew(s,p).length===1){
+      p.keys+=6
+      p.bag.unshift(p.bag[0]==='ward'?'heal':'ward')
+    }
+  }
   B.balance=(s,p)=>B.crew(s,p).reduce((sum,a)=>sum+a.keys,0)
   // Keep keys attributable to individual seats. A chest first charges its opener.
   B.payChest=(s,p)=>{
