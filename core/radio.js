@@ -17,6 +17,7 @@
     if(!s.secret||!Number.isInteger(id)||!s.players[id]||s.phase==='end')return null
     const {hidden,signals,votes}=s.secret
     const role={spy:hidden.includes(id),signal:signals[id]??null,vote:votes[id]??null}
+    if(s.phase==='discuss')role.discuss=s.secret.ready?.[id]??null
     if(role.spy&&s.secret.echo)role.echo=true
     return role
   }
@@ -25,7 +26,8 @@
     const r=s.radio
     r.final=final
     if(final)r.target=target(s,s.round)
-    s.secret.signals={};s.secret.votes={}
+    s.secret.signals={};s.secret.votes={};s.secret.ready={}
+    delete r.abstain
     const seats=live(s).map(p=>p.id)
     r.channels=seats.length>=6?3:2
     r.bands=s.players.map(()=>-1)
@@ -49,6 +51,10 @@
         if(![0,1].includes(c.target)&&!(s.secret.echo&&band>=0&&band<r.channels&&band!==r.bands[id]))return false
       }else if(c.target<0||c.target>=r.channels)return false
       signals[id]=c.target
+    }else if(s.phase==='discuss'&&c.type==='discuss'&&c.target===0){
+      const ready=s.secret.ready??={}
+      if(s.players[id].bot||ready[id])return false
+      ready[id]=true
     }else if(s.phase==='vote'&&c.type==='vote'&&votes[id]==null){
       const n=c.target
       if(n!==-1&&(!s.players[n]||n===id||r.caught.includes(n)||r.cleared.includes(n)))return false
@@ -85,7 +91,8 @@
     for(const id of involved)r.heat[id]++
     ;(r.history??=[]).push({round:s.round,ids:involved,trace:r.trace>=0})
     r.sent=0
-    B.phase(s,'discuss',live(s).some(p=>!p.bot)?200:20)
+    const humans=live(s).filter(p=>!p.bot).length
+    B.phase(s,'discuss',humans===0?20:humans===1?120:humans<5?440:560)
     B.note(s,r.delta?'发现干扰 +'+r.delta:'频道安静','wave')
   }
   function resolve(s){
@@ -132,7 +139,12 @@
   B.tickRadio=s=>{
     const r=s.radio
     if(s.phase==='discuss'){
-      if(!s.left)B.phase(s,'vote',360)
+      const people=live(s).filter(p=>!p.bot)
+      r.sent=people.filter(p=>s.secret.ready?.[p.id]).length
+      if(!s.left||(people.length&&r.sent===people.length)){
+        r.sent=0
+        B.phase(s,'vote',360)
+      }
       return
     }
     if(s.phase==='verdict'){
@@ -143,7 +155,15 @@
     for(const p of people)if(p.bot&&actions[p.id]==null&&s.tick-s.since>=12+p.id*3){
       B.radioAct(s,p.id,{type:phase,round:s.round,target:decide(s,p.id)})
     }
-    if(!s.left||r.sent===people.length)phase==='signal'?tune(s):resolve(s)
+    if(!s.left||r.sent===people.length){
+      if(phase==='signal')tune(s)
+      else{
+        // A missed ballot is an abstention, never an inferred accusation.
+        for(const p of people)if(actions[p.id]==null)actions[p.id]=-1
+        r.abstain=people.filter(p=>actions[p.id]===-1).length
+        resolve(s)
+      }
+    }
   }
   B.radioAwards=s=>{
     const r=s.radio,{hidden,hits,damage}=s.secret
