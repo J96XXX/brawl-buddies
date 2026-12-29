@@ -184,9 +184,9 @@
       case 'uncover':
         if(game&&B.isMeeting(game)&&B.pendingSeat(game,ids(),!!net)===i){uncovered=i;render()}
         break
-      case 'signal':case 'vote':
+      case 'signal':case 'discuss':case 'vote':
         if(!game||game.phase!==key||B.pendingSeat(game,ids(),!!net)!==i)return
-        if(!net&&humans>1&&uncovered!==i)return
+        if(key!=='discuss'&&!net&&humans>1&&uncovered!==i)return
         uncovered=-1
         action({type:key,round:game.round,target:Number(arg)},i)
         break
@@ -258,7 +258,7 @@
     if(!s)return
     const p=B.active(s),mini=['intro','count','play'].includes(s.phase),finish=['rank','end'].includes(s.phase)
     const meeting=B.isMeeting(s)
-    const view=meeting?[s.phase,s.round,s.radio.sent,uncovered,s.private?.vote,s.private?.signal].join('/'):finish?s.phase:mini?'mini'+s.mini.id+(s.phase==='intro'?'intro':''):s.phase==='remote'?'remote':'board'
+    const view=meeting?[s.phase,s.round,s.radio.sent,uncovered,s.private?.vote,s.private?.signal,s.private?.discuss,s.players.map(a=>+a.bot).join('')].join('/'):finish?s.phase:mini?'mini'+s.mini.id+(s.phase==='intro'?'intro':''):s.phase==='remote'?'remote':'board'
     const phase=s.phase+':'+p.id+':'+s.round
     if(lastPhase!==phase){
       if(meeting){uncovered=-1;if(s.phase!=='discuss')show()}
