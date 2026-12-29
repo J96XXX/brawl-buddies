@@ -4,10 +4,10 @@
   const map=s=>B.maps[s.rules.map]
   B.active=s=>s.players[s.order[s.cursor]]
   function refill(s,key) {
-    const list=map(s)[key].filter(i=>i!==s[key]&&i!==s.chest&&i!==s.supply)
+    const list=map(s)[key].filter(i=>i!==s[key]&&i!==s.chest&&i!==s.supply&&i!==s.flash)
     s[key]=B.pick(s,list)
   }
-  B.create=(rules={},profiles=[],seed=1)=>{
+  B.create=(rules={},profiles=[],seed=1,roleSeed=0)=>{
     rules=B.rules(rules)
     const s={seed:(seed>>>0)||1,rules,tick:0,serial:0,log:[],round:1,cursor:0,
       order:[],players:[],inputs:Array(rules.size).fill(0),taps:Array(rules.size).fill(0),
@@ -20,13 +20,14 @@
         ink:0,points:0,stats:{wins:0,taken:0,dealt:0}})
       s.order.push(id)
     }
+    B.initRadio(s,roleSeed)
     B.initEvent(s)
     refill(s,'chest');refill(s,'supply')
     if(rules.mode==='mini') B.beginMini(s)
     else B.prepare(s)
     return s
   }
-  const goal=s=>s.rules.mode==='board' && (s.rules.teams?B.standings(s):s.players).some(a=>a.cups>=s.rules.target)
+  const goal=s=>s.rules.mode==='board' && (s.rules.teams?B.standings(s):s.players).some(a=>a.cups>=(a.goal??s.rules.target))
   function mist(s,p) {
     for(const c of s.clouds) if(c.pos===p.pos) B.hit(s,p,6,c.owner,true)
   }
@@ -50,10 +51,14 @@
       p.keys+=s.drops[p.pos];delete s.drops[p.pos]
       B.note(s,p.name+' 捡起散落钥匙','coin',p.id)
     }
-    if(p.pos===s.chest){
+    if(B.isChest(s,p.pos)){
       if(B.payChest(s,p)){
-        refill(s,'chest')
-        B.note(s,p.name+' 开箱赢得奖杯！','win',p.id)
+        const flash=p.pos===s.flash
+        B.highlight(s,'chest',p.id,p.cups,{at:p.pos,flash})
+        if(flash)delete s.flash
+        else refill(s,'chest')
+        B.visual(s,'chest',p,p)
+        B.note(s,p.name+(flash?' 抢下快闪箱！':' 开箱赢得奖杯！'),'win',p.id)
       } else B.note(s,'宝箱还差 '+(40-B.balance(s,p))+' 把钥匙')
     }
     if(p.pos===s.supply){
@@ -96,6 +101,7 @@
         const key=B.pick(s,B.normal)
         B.give(p,key); B.note(s,'获得 '+B.items[key][0],'power',p.id);break
       }
+      case 'tune':s.sonar=!s.sonar;B.note(s,'电台调频 · '+(s.sonar?'外':'内')+'环预警','sonar',p.id);break
       case 'mail':
         s.patrol.dir*=-1;B.note(s,'邮鸮改变巡航方向','wing',p.id);break
       case 'chill':
@@ -113,10 +119,13 @@
     if(!p.hp) B.phase(s,'pause',18)
   }
   B.command=(s,id,c)=>{
-    if(!c||!s.players[id]||s.phase==='end') return false
+    if(!c||!Number.isInteger(id)||!s.players[id]||s.phase==='end') return false
+    if(c.type==='signal'||c.type==='vote')return B.radioAct(s,id,c)
     const p=B.active(s)
     if(c.type==='key' && (s.phase==='play'||(s.phase==='remote'&&p.id===id))){
-      const k=B.num(c.k,0,31)
+      const k=c.k
+      if(!Number.isInteger(k)||k<0||k>31)return false
+      if(s.phase==='play'&&s.mini.duel&&!s.mini.actors.some(a=>a.id===id))return false
       s.taps[id]|=k & ~s.inputs[id]
       s.inputs[id]=k
       return true
@@ -141,7 +150,8 @@
     }
     return false
   }
-  function newRound(s) {
+  B.nextRound=s=>{
+    if(s.rules.mode==='mini'){s.round++;B.beginMini(s);return}
     s.round++;s.cursor=0
     s.clouds=s.clouds.filter(c=>--c.life>0)
     if(s.beast) for(let i=0;i<3;i++){
@@ -150,6 +160,7 @@
     }
     s.mini=null
     B.roundEvent(s)
+    B.flashChest(s)
     B.prepare(s)
   }
   B.tick=s=>{
@@ -157,6 +168,7 @@
     s.tick++;s.left--
     const p=B.active(s), elapsed=s.tick-s.since
     switch(s.phase){
+      case 'signal':case 'discuss':case 'vote':case 'verdict':B.tickRadio(s);break
       case 'turn': case 'route': case 'claim':
         if(!s.left || (p.bot && elapsed>=13)) B.think(s,p)
         break
@@ -172,7 +184,7 @@
         break
       case 'pause':
         if(s.left) break
-        if(goal(s)) B.award(s)
+        if(goal(s)) s.radio?B.meeting(s,true):B.award(s)
         else if(s.cursor+1<s.players.length){s.cursor++;B.prepare(s)}
         else B.beginMini(s)
         break
@@ -181,11 +193,11 @@
       case 'play': B.playMini(s);break
       case 'rank':
         if(s.left) break
-        if(goal(s)) B.award(s)
+        if(goal(s)) s.radio?B.meeting(s,true):B.award(s)
         else if(s.mini.duel){s.mini=null;B.phase(s,'turn',300)}
+        else if(s.radio) B.meeting(s,s.round>=s.rules.rounds)
         else if(s.round>=s.rules.rounds) B.award(s)
-        else if(s.rules.mode==='mini'){s.round++;B.beginMini(s)}
-        else newRound(s)
+        else B.nextRound(s)
         break
     }
   }

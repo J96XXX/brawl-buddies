@@ -12,9 +12,11 @@
       const h=m.actors.find(a=>a.id===m.holder)
       if(h===p){
         const q=m.actors.filter(a=>a!==p).sort((a,b)=>B.distance(p,a)-B.distance(p,b))[0]
-        return B.steer(p,q.x,q.y) | (B.rand(s)<.36?16:0)
+        const toss=m.lock<=1&&B.distance(p,q)<B.level(s,111,141,157)
+        return B.steer(p,q.x,q.y)|(toss&&B.rand(s)<B.level(s,.14,.35,.79)?16:0)
       }
-      const angle=Math.atan2(p.y-h.y,p.x-h.x)+Math.sin(m.t/25+p.id)*1.5
+      if((m.t+p.id)%B.level(s,8,4,2))return p.k&15
+      const angle=Math.atan2(p.y-h.y,p.x-h.x)+Math.sin(m.t/25+p.id)*B.level(s,1.85,1.48,.95)
       return B.steer(p,500+440*Math.cos(angle),300+250*Math.sin(angle))
     },
     step(m,s){

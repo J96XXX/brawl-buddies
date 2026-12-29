@@ -4,7 +4,9 @@
     id:'race',name:'脉冲冲刺',rule:'交替点按左、右推进飞船。踩中金色加速带时按动作键额外冲刺。先冲线得高分！',time:320,
     init(m){m.actors.forEach((p,i)=>{p.x=65;p.y=50+(i+.5)*500/m.actors.length;p.next=1;p.v=0})},
     ai(m,p,s){
-      return (B.rand(s)<.15+p.id*.009 ? p.next : 0) | (B.rand(s)<.08?16:0)
+      const near=[270,550,810].some(x=>Math.abs(x-p.x)<43)
+      const boost=near&&!p.cooldown&&B.rand(s)<B.level(s,.036,.13,.49)
+      return (B.rand(s)<B.level(s,.105,.184,.29)?p.next:0)|(boost?16:0)
     },
     step(m){
       for(const p of m.actors) if(!p.done) {

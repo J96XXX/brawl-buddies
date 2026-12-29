@@ -7,7 +7,7 @@
     id:'dig',name:'星砂矿场',rule:'方向键选格，按动作键挖矿。亮点越多价值越高，抢在对手前开采！矿少时刷新。',time:320,
     init(m,s){fill(m,s);m.actors.forEach((p,i)=>{p.cell=(i*11)%40})},
     ai(m,p,s){
-      if (B.rand(s)>.24 || p.cooldown) return 0
+      if (B.rand(s)>B.level(s,.16,.24,.4) || p.cooldown||p.k) return 0
       if(m.cells[p.cell]) return 16
       const value=i=>m.cells[i]-Math.abs(i%8-p.cell%8)-Math.abs((i>>3)-(p.cell>>3))
       const dest=m.cells.reduce((a,v,i)=>v && (!m.cells[a]||value(i)>value(a))?i:a,0)

@@ -434,3 +434,97 @@ canvas{width:min(100cqw,181.81cqh);aspect-ratio:1200/660;display:block;touch-act
  .match:has(.pad:nth-child(5)){gap:3px}
  .match:has(.intro) .pads,.match:has(.intro) #hint{display:none}
 }
+
+/* Deep-sea season */
+.radioPanel{width:min(790px,96vw);text-align:center;background:radial-gradient(ellipse at 50% 0,#265686,#23205d 75%);border-color:#151136}
+.radioPanel h2{font-size:clamp(25px,4vw,40px);color:#ffdb53}
+.broadcast{letter-spacing:.12em;color:#8affee;font-size:14px}
+.broadcast #timer{font-variant-numeric:tabular-nums;display:inline-block;min-width:45px}
+.spectrum{height:12px;background:var(--ink);border-radius:20px;overflow:hidden;margin:12px auto;width:80%}
+.spectrum i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ffb333,#ff4b86);box-shadow:0 0 12px #ff7382}
+.bands{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.frequency{display:flex;align-items:center;gap:6px;text-align:left;padding:10px 7px;border-radius:17px;border:2px solid var(--freq);background:#171847bf}
+.frequency.hot{box-shadow:inset 0 0 12px #fc3755;border-color:#ff6d70;background:#67294d}
+.frequency .avatar{width:32%;flex-shrink:0}
+.frequency>div{min-width:0}
+.frequency b,.frequency small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.frequency small{color:var(--freq);font-size:12px}
+.frequency b{font-size:14px}
+.radioPanel .sub{margin:9px auto}
+.radioPanel .cta{font-size:18px}
+.ballot,.handoff{display:grid;gap:10px;justify-items:center;border-radius:16px;background:#12103e88;padding:12px;margin:9px auto}
+.handoff .avatar{width:74px}
+.ballot h3,.handoff h3,.factions b{color:var(--gold)}
+.poll{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+.poll .chip{min-width:98px}
+.factions{padding:10px;border-radius:14px;background:#1c174bcc}
+.reel{display:flex;align-items:center;gap:7px;padding:8px;background:linear-gradient(105deg,#202162,#18517a);border:2px solid #5cdfec;border-radius:22px;margin-top:10px}
+.reel .round{font-size:24px;width:34px;height:38px}
+.reel .plain{font-size:13px;flex-shrink:0}
+#clip{flex:1;min-width:0}
+.reelCard{display:flex;align-items:center;gap:15px;text-align:left;animation:place .36s ease-out}
+.reelCard .avatar{width:65px}
+.reelCard b{color:var(--gold);font-size:15px}
+.reelCard small{color:#c4faff}
+.trace{margin-left:auto;text-align:center;background:#0f1c4f8a;border-radius:12px;padding:4px 9px}
+.trace svg{width:155px}
+.trace small{font-size:11px}
+.quip{display:inline-block;background:#fff6da;color:var(--ink);padding:5px 10px;border-radius:5px 18px 18px 18px;font-size:14px;margin:4px 0 12px}
+.result .salute svg{animation:var(--move) 2.4s ease-in-out infinite;transform-origin:50% 75%;max-height:24dvh}
+.pose0{--move:pounce}.pose1{--move:sway}.pose2{--move:leap}.pose3{--move:charge}
+.pose4{--move:flap}.pose5{--move:surf}.pose6{--move:bow}.pose7{--move:sprout}
+@keyframes pounce{30%{transform:translateY(4%) scaleY(.92)}55%{transform:translateY(-9%) rotate(10deg)}}
+@keyframes sway{30%{transform:rotate(13deg)}70%{transform:rotate(-13deg)}}
+@keyframes leap{24%,62%{transform:translateY(-12%) scaleY(1.04)}45%{transform:scaleY(.91)}}
+@keyframes charge{35%,55%{transform:translateY(-4%) rotate(4deg);filter:brightness(1.26)}45%,65%{transform:rotate(-4deg)}}
+@keyframes flap{20%,70%{transform:rotate(-6deg) translateY(-8%)}45%{transform:rotate(6deg) translateY(-14%)}}
+@keyframes surf{25%{transform:translate(-7%,2%) rotate(-9deg)}75%{transform:translate(7%,-6%) rotate(7deg)}}
+@keyframes bow{38%,52%{transform:scaleY(.8) rotate(7deg)}68%{transform:scaleY(1.05)}}
+@keyframes sprout{33%{transform:scale(.83)}52%{transform:scale(1.11) rotate(-5deg)}70%{transform:rotate(5deg)}}
+@media(max-width:670px){
+ .radioPanel{padding:14px 10px;font-size:13px}
+ .bands{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .frequency{gap:4px;padding:4px}
+ .frequency .avatar{width:27%}
+ .frequency small{display:inline;font-size:10px;margin-right:4px}
+ .reel{gap:3px;padding:5px}
+ .reelCard{gap:5px;flex-wrap:wrap;justify-content:center;text-align:center}
+ .reelCard b,.reelCard small,.reelCard h3{font-size:12px}
+ .reelCard .avatar{display:none}
+ .trace{margin:0;padding:2px}
+ .trace svg{width:98px}
+ .lobby .options.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:520px){
+ .radioPanel{max-height:92dvh;padding:10px;font-size:12px}
+ .frequency{padding:3px}
+ .frequency .avatar{width:22%}
+ .radioPanel .sub,.spectrum,.bands{margin:4px auto}
+ .radioPanel .cta{height:42px}
+ .radioPanel h2{font-size:21px}
+ .ballot,.handoff{margin:4px;padding:6px;gap:6px}
+ .handoff .avatar{display:none}
+}
+.pad button.pressed{filter:brightness(1.27);box-shadow:inset 0 4px 6px #25216e99,0 0 9px #82eaff8c;transform:translateY(2px)}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:590px){
+ .arena .pads:not(:has(.pad:nth-child(2))) .pad{
+  position:fixed;inset:auto 1.5vw max(5px,env(safe-area-inset-bottom));background:transparent;
+  pointer-events:none;border:none;justify-content:space-between
+ }
+ .arena .pads:not(:has(.pad:nth-child(2))) .pad span{display:none}
+ .arena .pads:not(:has(.pad:nth-child(2))) .arrows{
+  --key:clamp(28px,9vh,46px);display:grid;grid-template:repeat(3,var(--key))/repeat(3,var(--key));
+  border-radius:50%;pointer-events:auto;touch-action:none;background:radial-gradient(circle,#51469c,#18194d8a);gap:1px
+ }
+ .arena .pads:not(:has(.pad:nth-child(2))) .arrows button{width:var(--key);height:var(--key);min-height:0;font-size:18px}
+ .arena .pads:not(:has(.pad:nth-child(2))) .fire{pointer-events:auto;width:clamp(56px,18vh,90px);height:auto;aspect-ratio:1;border-radius:50%}
+ .arena:has(.pad):not(:has(.pad:nth-child(2))) .field{width:calc(100% - clamp(200px,65dvh,328px))}
+ .arena:has(.pad):not(:has(.pad:nth-child(2))) #hint{max-width:60vw}
+ .arena:has(.intro) .field{width:100%}
+}
+.fork{display:flex;gap:9px;justify-content:flex-end;flex:1;min-width:0}
+.fork .chip{flex:1;display:grid;gap:3px;max-width:300px;border-color:#ffdc71;background:linear-gradient(130deg,#624080,#312462)}
+.fork .chip+.chip{border-color:#72fbff;background:linear-gradient(130deg,#285580,#1e2c63)}
+.fork em{font-style:normal;color:#ff9aac}
+.fork small{display:block;font-size:12px;color:#cff7ff}
+@media(max-width:680px){.fork{gap:4px}.fork .chip{padding:4px;font-size:12px}.fork small{font-size:10px}#actions:has(.fork) .choices{flex:1 1 100%}}

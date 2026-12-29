@@ -86,8 +86,8 @@
       circle(p.x,p.y,p.t*9,p.color)
     }
   }
-  const icons={mail:'✉',chill:'❄',keys:'⚿',item:'?',land:'⚑',hurt:'ϟ',heal:'+',empty:'·',start:'★',valve:'⚙',jet:'»'}
-  const fills={mail:'#ffad5c',chill:'#9affff',keys:'#ffd34c',item:'#ba87ff',land:'#4dd9ee',hurt:'#ff566d',heal:'#63efab',empty:'#8fa9e8',start:'#fff0b8',valve:'#ff98be',jet:'#5ca7ff'}
+  const icons={tune:'◎',mail:'✉',chill:'❄',keys:'⚿',item:'?',land:'⚑',hurt:'ϟ',heal:'+',empty:'·',start:'★',valve:'⚙',jet:'»'}
+  const fills={tune:'#4cfcdc',mail:'#ffad5c',chill:'#9affff',keys:'#ffd34c',item:'#ba87ff',land:'#4dd9ee',hurt:'#ff566d',heal:'#63efab',empty:'#8fa9e8',start:'#fff0b8',valve:'#ff98be',jet:'#5ca7ff'}
   function dock(s,a,i) {
     const {x,y,type,group}=a
     const owner=s.lands[group]?.owner
@@ -142,8 +142,23 @@
         }
       }
     }
+    if(s.phase==='route'){
+      const start=tiles[B.active(s).pos]
+      for(const [i,id] of start.next.entries()){
+        const dest=tiles[id],u=(clock*1.27)%1
+        const c=i?'#66fcff':yellow
+        line(start.x,start.y,dest.x,dest.y,11,c)
+        circle(start.x+u*(dest.x-start.x),start.y+u*(dest.y-start.y),8,'white')
+      }
+    }
     tiles.forEach((t,i)=>dock(s,t,i))
     prize(tiles[s.chest],true);prize(tiles[s.supply],false)
+    if(s.flash!=null){
+      const t=tiles[s.flash]
+      circle(t.x,t.y-23,53+Math.sin(clock*5)*3,null,aqua,4)
+      prize(t,true)
+      text('限时',t.x,Math.max(14,t.y-66),18,aqua)
+    }
     B.boardFX.environment(s)
     if(s.beast){
       const t=tiles[s.beast.pos]

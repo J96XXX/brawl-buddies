@@ -51,7 +51,10 @@
     s.drops[p.pos]=(s.drops[p.pos]||0)+loss
     B.note(s,p.name+(p.hp?' −'+n+' 体力':' 被击倒')+(loss?' · 掉落 '+loss+' 钥匙':''),'hit',p.id)
     B.visual(s,p.hp?'hit':'ko',p,p)
-    if(!p.hp) p.shield=false
+    if(!p.hp){
+      p.shield=false
+      B.highlight(s,'ko',p.id,loss,{from:source,at:p.pos})
+    }
     return n
   }
   B.reach=(s,p,spread=false)=>{
@@ -66,7 +69,7 @@
   }
   B.options=(s,p,key)=>{
     const kind=B.items[key]?.[2]
-    if(kind==='wish') return ['rest','jump',...s.rules.enabled]
+    if(kind==='wish') return ['rest','jump',...(s.flash!=null?['blink']:[]),...s.rules.enabled]
     if(kind==='self') return [p.id]
     const area=B.reach(s,p,kind==='cone')
     const targets=s.players.filter(a=>a.id!==p.id && a.hp && !B.protected(s,p.id,a.id) && (kind==='enemy'||area.has(a.pos))).map(a=>a.id)
@@ -109,7 +112,7 @@
       case 'boost':
         for(let i=0;i<6;i++){
           const next=tiles[p.pos].next[0]
-          if(next===s.chest) break
+          if(B.isChest(s,next)) break
           p.pos=next
           for(const a of s.players) if(a!==p && a.pos===next) B.hit(s,a,15,p.id)
           B.cross(s,p,false)
@@ -120,7 +123,10 @@
       case 'ward': p.shield=true;break
       case 'wish':
         if(target==='rest') {p.sleep=true;B.phase(s,'pause',15)}
-        else if(target==='jump') p.pos=tiles.findIndex(t=>t.next.includes(s.chest))
+        else if(target==='jump'||target==='blink'){
+          const dest=target==='blink'?s.flash:s.chest
+          p.pos=tiles.findIndex(t=>t.next.includes(dest))
+        }
         else s.chosen=target
         break
       case 'ink': q.ink=4;q.inker=p.id;break
@@ -139,8 +145,10 @@
       const t=tiles[q?q.pos:p.pos]
       k=B.distance(r,t)<30?16:B.steer(r,t.x,t.y)
     }
-    r.x=B.clamp(r.x+11*(!!(k&2)-!!(k&1)),0,1200)
-    r.y=B.clamp(r.y+11*(!!(k&8)-!!(k&4)),0,660)
+    const dx=!!(k&2)-!!(k&1),dy=!!(k&8)-!!(k&4)
+    const stride=dx&&dy?11*Math.SQRT1_2:11
+    r.x=B.clamp(r.x+stride*dx,0,1200)
+    r.y=B.clamp(r.y+stride*dy,0,660)
     if((k&16)||!s.left){
       B.visual(s,'explode',p,p,r.x,r.y)
       for(const a of s.players) if(B.distance(tiles[a.pos],r)<155) B.hit(s,a,14,p.id)

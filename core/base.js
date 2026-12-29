@@ -37,11 +37,12 @@
       name:typeof p.name === 'string' && p.name.trim() ? [...p.name.trim()].slice(0,10).join('') : B.names[hero]}
   }
   B.classic=['push','pass','traffic','storm','race','dig','math','beat']
+  B.second=[...B.classic,'cloud','tank','maze','crown','laser','ski','echo','gallery']
   B.rules = (raw={}) => {
     const available = Object.keys(B.minis)
     const enabled = available.filter(id=>Array.isArray(raw.enabled) && raw.enabled.includes(id))
     return {size:B.num(raw.size,4,8), rounds:B.num(raw.rounds,1,30,5), target:B.num(raw.target,1,10,3),
-      teams:[2,4].includes(raw.teams)?raw.teams:0,friendly:raw.friendly===true,
+      flash:raw.flash!==false,fair:raw.fair!==false,spy:raw.spy===true,teams:!raw.spy&&[2,4].includes(raw.teams)?raw.teams:0,friendly:!raw.spy&&raw.friendly===true,
       difficulty:B.num(raw.difficulty,0,2,1),mode:raw.mode==='mini'?'mini':'board', map:typeof raw.map==='string'&&Object.hasOwn(B.maps,raw.map)?raw.map:'port',
       enabled:enabled.length ? enabled : available}
   }

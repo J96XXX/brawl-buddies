@@ -11,9 +11,17 @@
       m.actors.forEach((p,i)=>{p.x=140+(i+.5)*720/m.actors.length;p.y=550;p.laps=0})
     },
     ai(m,p,s){
-      if (B.rand(s)<.13) return 0
-      const c=m.cars.find(c=>c.y<p.y && p.y-c.y<88 && Math.abs(c.x+c.v*5-p.x)<94)
-      return c ? (p.x>825?1:p.x<175?2:c.v>0?1:2) : 4
+      if(p.cooldown||B.rand(s)<B.level(s,.24,.13,.035))return 0
+      // Test the full crossing window, not just the centre line.
+      const horizon=B.level(s,4,8,12)
+      for(const c of m.cars){
+        const dy=p.y-c.y
+        if(dy<33||dy>horizon*8.5+33)continue
+        const enter=Math.max(0,(dy-33)/8.5),leave=Math.min(horizon,(dy+33)/8.5)
+        const closest=B.clamp((p.x-c.x)/c.v,enter,leave)
+        if(Math.abs(c.x+c.v*closest-p.x)<73)return 0
+      }
+      return 4
     },
     step(m){
       for(const c of m.cars) c.x=((c.x+c.v+1300)%1200)-100

@@ -7,9 +7,11 @@
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   B.newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>alphabet[v%alphabet.length]).join('')
   B.connect=({url,kind,code,profile,rules,token},onState,onStatus,onFail)=>{
-    let ws,seq=0,stopped=false,retry=0,timeout,attempt,seat=null
+    let ws,seq=0,stopped=false,retry=0,timeout,attempt,seat=null,ready=false
     const send=p=>{
-      if(ws?.readyState===1) ws.send(B.wire.encode({...p,seq:++seq}))
+      if(stopped||ws?.readyState!==1||(!ready&&p.type!=='hello'))return false
+      try{ws.send(B.wire.encode({...p,seq:++seq}));return true}
+      catch{ws.close();return false}
     }
     function close(){
       stopped=true;clearTimeout(attempt);clearTimeout(timeout)
@@ -20,26 +22,40 @@
       if(stopped) return
       try{ws=new WebSocket(url.replace(/\/+$/,'')+'/'+code)}
       catch{return fail('中继地址无效')}
-      timeout=setTimeout(()=>ws.close(),8500)
-      ws.onopen=()=>send({type:'hello',edition:2,kind,code,profile,rules,token})
+      const socket=ws
+      let welcomed=false,last=-1,epoch
+      timeout=setTimeout(()=>socket.close(),8500)
+      ws.onopen=()=>ws===socket&&send({type:'hello',edition:2,stage:3,kind,code,profile,rules,token})
       ws.onmessage=e=>{
-        if(stopped) return
+        if(stopped||socket!==ws) return
         const p=B.wire.decode(e.data,true)
         if(!p) return
-        if(p.type==='error') return seat===null?fail(p.message):onStatus(p.message)
+        if(p.type==='error') return welcomed?onStatus(p.message):fail(p.message)
         if(p.type==='welcome'){
-          clearTimeout(timeout)
-          retry=0;seat=p.id
+          if(welcomed)return
+          welcomed=true;seat=p.id
           if(p.token){
             token=p.token;kind='resume'
             B.storage.set('resume',{url,code,token})
           }
         }
-        if(p.type==='state') onState(p,seat)
+        if(p.type==='state'&&welcomed&&p.epoch&&p.epoch!==epoch){
+          if(epoch)onStatus('房间已从检查点恢复')
+          epoch=p.epoch;last=-1;ready=false
+        }
+        if(p.type==='state'&&welcomed&&p.seq>last){
+          clearTimeout(timeout)
+          const first=!ready
+          if(first&&retry)onStatus('已重连 · '+(seat<0?'观战中':'P'+(seat+1)+' 已接管'))
+          retry=0;ready=true;last=p.seq
+          onState(p,seat,first)
+        }
       }
       ws.onclose=e=>{
-        if(stopped)return
+        if(stopped||socket!==ws)return
+        ws=null;ready=false
         clearTimeout(timeout)
+        if(e.reason==='Resumed elsewhere')return fail('此席位已在其他设备接管')
         if(e.code===1000 || e.code===1008 || seat===null || ++retry>7) return fail('连接已关闭，请检查中继地址或重新加入')
         onStatus('连接中断，正在重连 · '+retry)
         attempt=setTimeout(open,Math.min(5000,500*2**retry))

@@ -1,0 +1,69 @@
+(() => {
+  const B=globalThis.BB
+  // Each distance counts edges. An occupied chest must be crossed again.
+  const distances=new Map()
+  function matrix(map){
+    if(distances.has(map))return distances.get(map)
+    const d=map.tiles.map((tile,i)=>{
+      const steps=map.tiles.map(()=>Infinity),queue=[i]
+      steps[i]=0
+      for(const j of queue)for(const k of map.tiles[j].next)if(!Number.isFinite(steps[k])){
+        steps[k]=steps[j]+1
+        queue.push(k)
+      }
+      return steps
+    })
+    distances.set(map,d)
+    return d
+  }
+  B.isChest=(s,pos)=>pos===s.chest||pos===s.flash
+  const chests=s=>s.flash==null?[s.chest]:[s.chest,s.flash]
+  B.routeInfo=(s,p)=>{
+    const map=B.maps[s.rules.map],d=matrix(map),targets=chests(s)
+    return map.tiles[p.pos].next.map(to=>{
+      const t=map.tiles[to],land=s.lands[t.group],toll=land&&land.owner!==p.id&&!B.allies(s,p.id,land.owner)
+      const danger=(s.patrol?.pos===to?30:0)+(s.flood&&map.event.low.includes(to)?map.event.damage:0)+
+        s.clouds.filter(c=>c.pos===to&&!B.protected(s,c.owner,p.id)).length*6+
+        (toll&&land.drain==='hp'?4:0)+(s.steps===1&&t.type==='hurt'?8:0)
+      const keys=(s.drops[to]||0)+(s.steps===1&&t.type==='keys'?5:0)+
+        (t.type==='jet'&&!s.wind?map.event.bonus:0)-(toll&&land.drain==='keys'?4:0)
+      const chest=Math.min(...targets.map(i=>1+d[to][i]))
+      return {to,chest,supply:1+d[to][s.supply],keys,danger,heal:t.type==='heal'&&s.steps===1,
+        jet:t.type==='jet'&&s.wind,claim:!!t.group&&!land}
+    })
+  }
+  B.shortcut=(s,p)=>{
+    const funds=B.balance(s,p)
+    let best=-Infinity,next
+    for(const r of B.routeInfo(s,p)){
+      const canPay=funds+(s.drops[r.to]||0)>=40
+      const prize=canPay?r.chest:r.supply
+      const risk=p.sleep||p.shield?0:r.danger
+      const value=(prize===1?canPay?65:16:0)-2*prize+(r.jet?4:0)+(r.claim?3:0)+
+        Math.min(14,r.keys)*(canPay?.4:1)+(r.heal?Math.min(10,30-p.hp):0)-
+        risk-(risk>=p.hp?38:0)
+      if(value>best){best=value;next=r.to}
+    }
+    return next
+  }
+  // One extra claim per round, on the approach of a trailing seat. Never on its tile.
+  B.flashChest=s=>{
+    const old=s.flash
+    delete s.flash
+    if(!s.rules.flash||s.round<2)return
+    const map=B.maps[s.rules.map],d=matrix(map)
+    const candidates=map.chest.filter(i=>i!==s.chest&&i!==s.supply&&i!==old)
+    if(!candidates.length)return
+    const totals=B.standings(s)
+    const score=p=>{
+      if(!totals.length)return p.cups
+      const t=totals.find(t=>t.id===p.team)
+      return t.goal?t.cups/t.ids.length:t.cups
+    }
+    const order=s.players.slice().sort((a,b)=>score(a)-score(b)||b.keys-a.keys||a.points-b.points||a.id-b.id)
+    const p=order.find(q=>B.balance(s,q)>=32)||order[0],at=p.hp?p.pos:map.start
+    const near=candidates.filter(i=>d[at][i]>=1&&d[at][i]<=6)
+    const pool=near.length?near:candidates.filter(i=>i!==at)
+    if(pool.length)s.flash=B.pick(s,pool)
+  }
+})()

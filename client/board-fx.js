@@ -15,14 +15,14 @@
       const tint=colors[e.kind]||'#fc9994'
       live.push({...e,tint,start:D.clock})
       burst(e.tx,e.ty-15,tint,e.kind==='hit'?8:21)
-      if(e.kind!=='revive')D.shake(['ko','explode','nova'].includes(e.kind)?1.24:.61)
-      if(e.kind!=='hit')B.sound.play(e.kind)
+      if(!['revive','chest','sonar'].includes(e.kind))D.shake(['ko','explode','nova'].includes(e.kind)?1.24:.61)
+      if(!['hit','chest','sonar'].includes(e.kind))B.sound.play(e.kind)
     }
     const walking=s.phase==='walk'&&s.left<=6
     const target=map.tiles[p.pos]
     const factor=1-Math.exp(-dt*7)
     focusX+=(target.x-focusX)*factor;focusY+=(target.y-focusY)*factor
-    zoom+=((walking?1.19:1)-zoom)*factor
+    zoom+=((walking?1.13:s.phase==='route'?1.04:1)-zoom)*factor
     const c=D.ctx
     c.save()
     c.translate(-(zoom-1)*focusX,-(zoom-1)*focusY)
@@ -30,7 +30,27 @@
   }
   function props(s){
     const c=D.ctx,e=B.maps[s.rules.map].event,t=D.clock
-    if(e.type==='patrol'){
+    if(e.type==='sonar'){
+      c.save();c.translate(600,330)
+      for(let i=0;i<5;i++){
+        const k=(t*.25+i/5)%1
+        c.globalAlpha=1-k
+        circle(0,0,540*k,null,aqua,4,285*k)
+      }
+      c.globalAlpha=1
+      for(let i=0;i<28;i++){
+        const x=i*11-149,h=6+22*(1+Math.sin(i*.8+t*4))*.5
+        line(x,-h,x,h,5,'#37f7cf90')
+      }
+      circle(0,0,64,'#082348',aqua,4)
+      circle(0,0,49,null,'#24aeb7',2)
+      for(let i=0;i<12;i++){
+        c.rotate(Math.PI/6)
+        line(0,-54,0,-60,3,'white')
+      }
+      c.rotate(t*1.75);line(0,0,0,-48,5,yellow);circle(0,0,9,'white')
+      c.restore()
+    }else if(e.type==='patrol'){
       for(let i=0;i<11;i++){
         const x=60+(i*263+t*13)%1060,y=83+(i*173)%475
         circle(x,y,64,'#d2eeff70',null,0,15)
@@ -95,6 +115,9 @@
       line(-15,20,0,30,3,'#dc6d4f');line(0,30,15,20,3,'#dc6d4f')
       c.restore()
     }
+    if(map.event.type==='sonar')map.tiles.forEach(({x,y},i)=>{
+      if(B.inPulse(s,i))circle(x,y,45+2*Math.sin(t*5),null,'#ffde62',4,36)
+    })
     if(map.event.type==='tide'){
       for(const i of map.event.low){
         const {x,y}=map.tiles[i]
@@ -107,7 +130,21 @@
     const c=D.ctx,x=e.tx,y=e.ty-21
     c.save()
     c.globalAlpha=Math.min(1,2*(1-t))
-    if(e.kind==='nova'||e.kind==='comet'){
+    if(e.kind==='chest'){
+      const cy=Math.max(35,y-72*t)
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/5,r=60*t+26
+        line(x+Math.cos(a)*r,cy+Math.sin(a)*r,x+Math.cos(a)*(r+17),cy+Math.sin(a)*(r+17),5,yellow)
+      }
+      circle(x,cy,36,'#e17824',ink,5)
+      circle(x,cy-4,32,yellow,'#fffb99',5)
+      text('★',x,cy-3,36,ink,null)
+      text('+1 杯',x,cy+49,25,yellow)
+    }else if(e.kind==='sonar'){
+      line(e.x,e.y,x,y,9*(1-t)+2,aqua)
+      circle(x,y,26+t*75,null,aqua,6)
+      text('» +2',x,y-48*t,27,yellow)
+    }else if(e.kind==='nova'||e.kind==='comet'){
       const start=e.kind==='nova'?x:e.x
       line(start,0,x,y,53*(1-t)+3,'#65baff8a')
       line(start,0,x,y,24*(1-t)+3,e.tint)

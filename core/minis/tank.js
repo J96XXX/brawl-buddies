@@ -25,7 +25,9 @@
         const x=a.x,y=a.y
         B.move(a,5)
         if(x!==a.x||y!==a.y)a.angle=Math.atan2(a.y-y,a.x-x)
-        if(blocked(m,a.x,a.y,23)){a.x=x;a.y=y}
+        // Resolve each axis separately so a diagonal input slides along cover.
+        if(blocked(m,a.x,y,23))a.x=x
+        if(blocked(m,a.x,a.y,23))a.y=y
         if((a.k&16)&&!a.cooldown){
           a.cooldown=14
           m.shells.push({x:a.x,y:a.y,dx:18*Math.cos(a.angle),dy:18*Math.sin(a.angle),id:a.id})
@@ -33,9 +35,13 @@
         }
       }
       m.shells=m.shells.filter(b=>{
-        b.x+=b.dx;b.y+=b.dy
-        if(b.x<0||b.y<0||b.x>1000||b.y>600||blocked(m,b.x,b.y,6))return false
-        const target=m.actors.find(a=>!a.guard&&a.id!==b.id&&!B.protected(s,b.id,a.id)&&B.distance(a,b)<32)
+        let target
+        for(let i=0;i<3;i++){
+          b.x+=b.dx/3;b.y+=b.dy/3
+          if(b.x<0||b.y<0||b.x>1000||b.y>600||blocked(m,b.x,b.y,6))return false
+          target=m.actors.find(a=>!a.guard&&a.id!==b.id&&!B.protected(s,b.id,a.id)&&B.distance(a,b)<32)
+          if(target)break
+        }
         if(!target)return true
         target.guard=14;target.score--
         const shooter=m.actors.find(a=>a.id===b.id)

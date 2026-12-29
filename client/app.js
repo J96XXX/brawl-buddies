@@ -6,6 +6,15 @@
   const profiles=B.names.map((_,i)=>B.profile(storage.get('look'+i,i?null:{hat:1}),i))
   let rules=B.rules(storage.get('rules',{})),url=storage.get('relay',B.relayURL)
   let kind='',game=null,room=null,net=null,humans=1,me=0,editing=0,draft
+  let clip=0,nextClip=0,auto=false
+  function stepClip(delta){
+    if(!game?.reel?.length||!$('#clip'))return
+    clip=(clip+delta+game.reel.length)%game.reel.length
+    $('#clip').innerHTML=B.reelCard(game,clip)
+    nextClip=performance.now()+3250
+    B.sound.play('score')
+  }
+  let uncovered=-1
   let guided=storage.get('guided',false),tour=false
   let stage='',stamp='',lastSound=0,lastBeat='',toastId,lastMsg='',lastPhase=''
   const held=new Map(), sent=new Map()
@@ -17,7 +26,11 @@
     clearTimeout(toastId)
     toastId=setTimeout(()=>$('#toast').textContent='',2300)
   }
-  function show(html=''){modal.innerHTML=html}
+  function release(){held.clear();sync()}
+  function show(html=''){
+    if(html)release()
+    modal.innerHTML=html
+  }
   const ids=()=>net?(me<0?[]:[me]):Array.from({length:humans},(_,i)=>i)
   const mine=p=>ids().includes(p.id)&&!p.bot
   function toolbar(){
@@ -25,6 +38,7 @@
       ['audio','help','settings'].map((id,i)=>`<button aria-label="${['声音','游戏说明','设置'][i]}" data-do="${id}" class="round">${icon(!i&&!B.sound.on?'mute':id)}</button>`).join('')
   }
   function reset(){
+    uncovered=-1
     stage=stamp=lastPhase=lastBeat='';lastSound=0
     held.clear();sent.clear()
     tour=false;show()
@@ -55,16 +69,21 @@
     storage.set('rules',rules)
     lobby()
   }
-  function state(r,seat){
+  function state(r,seat,first){
     if(!net) return
     const old=game
+    if(first){
+      sent.clear()
+      if(old){stage=stamp=lastPhase='';uncovered=-1;lastSound=r.game?.serial||0}
+    }
     if(old?.phase==='end' && room?.host!==r.host)stage=''
     me=seat;room=r;rules=r.rules;game=r.game
     if(!!old!==!!game || stage==='connecting') reset()
     if(!game)lobby()
     else {
       if(!old)toolbar()
-      render()
+      render(first&&old?.phase===game.phase&&old?.mini?.id===game.mini?.id&&old?.round===game.round)
+      if(first)sync()
       const msg=r.chat.at(-1)
       if(msg && JSON.stringify(msg)!==lastMsg){
         lastMsg=JSON.stringify(msg)
@@ -87,7 +106,7 @@
   }
   function action(cmd,id=me) {
     if(!game)return
-    if(net)net.send({type:'act',action:cmd})
+    if(net)return net.send({type:'act',action:cmd})
     else if(B.command(game,id,cmd)&&cmd.type!=='key') render()
   }
   function edit(index){
@@ -152,7 +171,19 @@
         else home()
         break
       case 'map':setRules({map:index});break
-      case 'teams':setRules({teams:i,friendly:false});break
+      case 'teams':setRules({teams:i,friendly:false,spy:false});break
+      case 'spy':setRules({teams:0,friendly:false,spy:true});break
+      case 'uncover':
+        if(game&&B.isMeeting(game)&&B.pendingSeat(game,ids(),!!net)===i){uncovered=i;render()}
+        break
+      case 'signal':case 'vote':
+        if(!game||game.phase!==key||B.pendingSeat(game,ids(),!!net)!==i)return
+        if(!net&&humans>1&&uncovered!==i)return
+        uncovered=-1
+        action({type:key,round:game.round,target:Number(arg)},i)
+        break
+      case 'flash':setRules({flash:!rules.flash});break
+      case 'fair':setRules({fair:!rules.fair});break
       case 'friendly':setRules({friendly:!rules.friendly});break
       case 'difficulty':setRules({difficulty:i});break
       case 'mode':setRules({mode:index});break
@@ -164,7 +195,7 @@
         setRules({enabled:[...enabled]});break
       }
       case 'toggleAll':{
-        const pool=room&&(room.classic||rules.teams==null)?B.classic:Object.keys(B.minis)
+        const pool=room&&(room.classic||rules.teams==null)?B.classic:room&&room.stage!==3?B.second:Object.keys(B.minis)
         setRules({enabled:rules.enabled.length===pool.length?[rules.enabled[0]]:pool});break
       }
       case 'start':
@@ -175,6 +206,15 @@
       case 'again':
         if(net)return net.send({type:'again'})
         game=null;reset();lobby();break
+      case 'clip':stepClip(i);break
+      case 'replay':{
+        auto=!auto
+        if(auto&&clip===game.reel.length-1)stepClip(1)
+        nextClip=performance.now()+3250
+        const control=$('[data-do="replay"]')
+        if(control)control.textContent=auto?'暂停':'播放'
+        break
+      }
       case 'roll':if(p&&mine(p))action({type:'roll'},p.id);break
       case 'claim':if(p&&mine(p))action({type:'claim',drain:index},p.id);break
       case 'route':if(p&&mine(p))action({type:'route',to:i},p.id);break
@@ -194,7 +234,7 @@
     const spectator=me===-1?'观战 · ':net?'P'+(me+1)+' · ':''
     return `<section class="match ${mini?'arena':''}">
       <div class="hud"><h2>${title}</h2><span>${spectator}第 ${s.round} / ${s.rules.rounds} 轮</span>
-        <b id="timer"></b>${!mini?'<span class="goal">★ '+s.rules.target+' 杯</span>':''}</div>
+        <b id="timer"></b>${!mini?'<span class="goal">★ '+(s.rules.teams&&s.rules.fair&&s.players.length%s.rules.teams?'分队目标':s.rules.target+' 杯')+'</span>':''}</div>
       <div id="badges" style="--count:${s.players.length}"></div>
       ${s.rules.teams?'<div id="teamStrip"></div>':''}
       <div class="field"><canvas aria-label="${title}"></canvas>
@@ -205,25 +245,36 @@
       ${mini||s.phase==='remote'?`<div class="pads" style="--n:${Math.max(1,pads.length)}">${B.pads(pads,kind==='local')}</div>`:'<div id="actions"></div>'}
     </section>`
   }
-  function render(){
+  function render(thisResume=false){
     const s=game
     if(!s)return
     const p=B.active(s),mini=['intro','count','play'].includes(s.phase),finish=['rank','end'].includes(s.phase)
-    const view=finish?s.phase:mini?'mini'+s.mini.id+(s.phase==='intro'?'intro':''):s.phase==='remote'?'remote':'board'
+    const meeting=B.isMeeting(s)
+    const view=meeting?[s.phase,s.round,s.radio.sent,uncovered,s.private?.vote,s.private?.signal].join('/'):finish?s.phase:mini?'mini'+s.mini.id+(s.phase==='intro'?'intro':''):s.phase==='remote'?'remote':'board'
     const phase=s.phase+':'+p.id+':'+s.round
     if(lastPhase!==phase){
+      if(meeting){uncovered=-1;if(s.phase!=='discuss')show()}
       if(lastPhase.startsWith('turn:') && modal.querySelector('[data-do^="use:"]'))show()
-      if(s.phase==='play')B.sound.play('go')
+      if(s.phase==='play'&&!thisResume)B.sound.play('go')
       if(s.phase==='rank'||s.phase==='end'){tour=false;show()}
       lastPhase=phase
     }
     if(stage!==view){
       document.body.className='playing'
       stage=view;stamp=''
-      held.clear();sent.clear()
-      app.innerHTML=finish?B.results(s,!net||room.host===me):playView(s,mini)
+      if(!thisResume)held.clear()
+      sent.clear()
+      if(s.phase==='end'){
+        clip=0;auto=!!s.reel?.length;nextClip=performance.now()+3250
+      }
+      app.innerHTML=meeting?B.airwaves(s,ids(),!!net,uncovered):finish?B.results(s,!net||room.host===me):playView(s,mini)
     }
-    if($('#timer'))$('#timer').textContent=Math.ceil(s.left/20)+'s'
+    if(s.phase==='play'&&held.size)sync()
+    const timer=$('#timer')
+    if(timer){
+      const label=Math.ceil(s.left/20)+'s'
+      if(timer.textContent!==label)timer.textContent=label
+    }
     if(s.phase==='count'){
       const marker=Math.ceil(s.left/20)
       if(lastBeat!==marker){lastBeat=marker;B.sound.play('beat')}
@@ -231,7 +282,7 @@
     for(const e of s.log) if(e.n>lastSound){
       lastSound=e.n;B.sound.play(e.sound);B.effect(e.id,e.sound)
     }
-    if(finish)return
+    if(finish||meeting)return
     const nameplate=[phase,s.serial,s.steps,s.mini?.actors.map(a=>a.score).join(','),s.wind,s.players.map(p=>[p.pos,p.hp,p.keys,p.cups,p.bot].join('.')).join('/')].join('|')
     if(nameplate!==stamp){
       if(s.rules.teams&&(!stamp||!mini))$('#teamStrip').innerHTML=B.teamStrip(s)
@@ -243,6 +294,7 @@
       }
       if($('#actions'))$('#actions').innerHTML=B.actions(s,p,mine(p))
       if(!mini)$('#hint').textContent=s.phase==='remote'?'遥控星雷 · 方向移动，动作引爆':
+        s.phase==='route'?'剩 '+s.steps+' 步 · '+(B.balance(s,p)>=40?'钥匙够开箱':'开箱还差 '+(40-B.balance(s,p))+' 钥匙')+' · 显示最少格数':
         B.eventLabel(s)+'　·　'+(s.log.at(-1)?.msg||'经过宝箱消耗 40 钥匙兑换奖杯')
       stamp=nameplate
     }
@@ -250,11 +302,17 @@
   function sync(){
     if(!game||!['play','remote'].includes(game.phase))return
     for(const id of ids()){
+      if(game.phase==='remote'?B.active(game).id!==id:game.mini.duel&&!game.mini.actors.some(a=>a.id===id))continue
       let k=0
       for(const press of held.values()) if(press.id===id)k|=press.mask
       if(k!==(sent.get(id)||0)){
-        action({type:'key',k},id);sent.set(id,k)
-        if(k&16)B.sound.play('tap')
+        const was=sent.get(id)||0
+        if(action({type:'key',k},id)===false)continue
+        sent.set(id,k)
+        if(k&16&&!(was&16))B.sound.play('tap')
+        for(const button of document.querySelectorAll?.('.pad[data-id="'+id+'"] [data-k]')||[]){
+          button.classList.toggle('pressed',!!(k&Number(button.dataset.k)))
+        }
       }
     }
   }
@@ -289,38 +347,55 @@
     }
   })
   document.addEventListener('keyup',e=>{held.delete(e.code);sync()})
+  function direction(e,rect){
+    const x=(e.clientX-rect.left)/rect.width-.5,y=(e.clientY-rect.top)/rect.height-.5
+    if(Math.hypot(x,y)<.115)return 0
+    const dx=Math.abs(x),dy=Math.abs(y)
+    return (dx>dy*.42?(x<0?1:2):0)|(dy>dx*.42?(y<0?4:8):0)
+  }
   document.addEventListener('pointerdown',e=>{
-    const el=e.target.closest('[data-k]')
+    const el=e.target.closest('[data-k]')||e.target.closest('.arrows')
     if(!el)return
+    const pad=el.closest('.pad'),arrows=el.closest('.arrows')
+    const rect=arrows?.getBoundingClientRect?.()
+    const area=rect&&rect.height>rect.width*.65?rect:null
+    if(!area&&!el.dataset.k)return
     e.preventDefault()
     el.setPointerCapture(e.pointerId)
-    const pad=el.closest('.pad'), arrows=el.closest('.arrows')
-    const rect=arrows?.getBoundingClientRect?.()
-    held.set(e.pointerId,{id:Number(pad.dataset.id),mask:Number(el.dataset.k),
-      area:rect&&rect.height>rect.width*.65?rect:null})
+    const mask=area&&Number.isFinite(e.clientX)?direction(e,area):Number(el.dataset.k)
+    held.set(e.pointerId,{id:Number(pad.dataset.id),mask,area})
     sync()
   })
   // Keep the same captured pointer while a thumb slides through a diagonal.
   document.addEventListener('pointermove',e=>{
     const press=held.get(e.pointerId)
     if(!press?.area)return
-    const {width,height,left,top}=press.area
-    const x=(e.clientX-left)/width-.5,y=(e.clientY-top)/height-.5
-    const mask=(x<-.15?1:x>.15?2:0)|(y<-.15?4:y>.15?8:0)
+    const mask=direction(e,press.area)
     if(press.mask!==mask){press.mask=mask;sync()}
   })
   for(const type of ['pointercancel','pointerup','lostpointercapture'])document.addEventListener(type,e=>{held.delete(e.pointerId);sync()})
-  window.addEventListener('blur',()=>{held.clear();sync()})
+  window.addEventListener('blur',release)
+  window.addEventListener('resize',release)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
   let time=performance.now(),lag=0
   function frame(now){
     lag+=Math.min(250,now-time);time=now
     if(game){
       while(lag>=B.stepMs){
         lag-=B.stepMs
-        if(!net&&!tour&&game.phase!=='end'&&!modal.querySelector('.manual')&&!modal.querySelector('[data-do="confirmExit"]')){
+        const passing=!net&&humans>1&&['signal','vote'].includes(game.phase)&&B.pendingSeat(game,ids(),false)!=null
+        if(!passing&&!net&&!tour&&game.phase!=='end'&&!modal.querySelector('.manual')&&!modal.querySelector('[data-do="confirmExit"]')){
           B.tick(game);render()
         }
         sync()
+      }
+      if(game.phase==='end'&&auto&&now>=nextClip){
+        if(clip+1<game.reel.length)stepClip(1)
+        else{
+          auto=false
+          const control=$('[data-do="replay"]')
+          if(control)control.textContent='重播'
+        }
       }
       const canvas=$('canvas')
       if(canvas)B.draw(canvas,game,now,ids())

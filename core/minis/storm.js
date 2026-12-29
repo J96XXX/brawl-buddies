@@ -4,13 +4,14 @@
     id:'storm',name:'彗星雨',rule:'用方向键躲开粉色流星。有三颗护心，护心耗尽就出局，按生存时间和剩余护心计分。',time:380,
     init(m){m.shots=[]; m.actors.forEach(p=>p.life=3)},
     ai(m,p,s){
-      if(m.t%5) return p.k
+      if((m.t+p.id)%B.level(s,8,5,3)) return p.k
+      const ahead=B.level(s,2,4,5)
       let dx=(500-p.x)*.12,dy=(300-p.y)*.12
       for (const b of m.shots) {
-        const x=p.x-b.x-b.vx*4, y=p.y-b.y-b.vy*4, d=Math.hypot(x,y)
+        const x=p.x-b.x-b.vx*ahead, y=p.y-b.y-b.vy*ahead, d=Math.hypot(x,y)
         if(d<100) {dx+=x*100/(d+1);dy+=y*100/(d+1)}
       }
-      return B.rand(s)<.25 ? 0 : B.steer(p,p.x+dx,p.y+dy,20)
+      return B.rand(s)<B.level(s,.43,.25,.08) ? 0 : B.steer(p,p.x+dx,p.y+dy,20)
     },
     step(m,s){
       if(m.t%14===1) {

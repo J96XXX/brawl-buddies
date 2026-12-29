@@ -71,13 +71,45 @@
     [797,224,'heal'],[936,219,'item'],[930,337,'keys'],[935,453,'hurt'],
     [780,422,'item'],[610,420,'keys'],[451,428,'heal']
   ],{2:[3,24],7:[8,27],12:[13,29],17:[18,32],22:[23,0],23:[0,24],26:[27,6],29:[30,11],30:[31,13],31:[32,15],33:[34,18],34:[23,20]})
+  B.maps.radio=map({
+    name:'深海电台',start:0,outer:22,
+    chest:[3,6,9,13,16,19,24,28,32,35],supply:[1,4,7,10,15,18,22,25,29,33],
+    event:{type:'sonar',name:'回音潮汐',hint:'换轮时金圈区受到声呐冲击，沿主路推两格，跳过沿途事件。停在 ◎ 格可把预警区切到另一环。'},
+    art:{sky:'#095c92',base:'#122466',rim:'#3af5d4',floor:'#15507b',
+      islands:[[600,330,571,302],[600,330,398,189],[600,330,203,111]]}
+  },[
+    [107,427,'start'],[83,323,'keys'],[113,221,'item'],[196,150,'land','a'],
+    [306,108,'land','a'],[420,85,'tune'],[540,76,'heal'],[660,76,'item'],
+    [781,85,'hurt'],[894,108,'keys'],[1004,150,'tune'],[1087,221,'item'],
+    [1117,323,'keys'],[1093,427,'land','b'],[1009,505,'land','b'],[898,550,'heal'],
+    [780,576,'hurt'],[660,584,'tune'],[540,584,'keys'],[420,574,'item'],
+    [305,550,'hurt'],[191,505,'heal'],[232,416,'keys'],[208,320,'tune'],
+    [280,248,'keys'],[405,212,'item'],[536,192,'land','c'],[666,192,'land','c'],
+    [795,212,'heal'],[920,248,'item'],[980,334,'hurt'],[915,419,'keys'],
+    [785,448,'tune'],[640,469,'keys'],[500,461,'heal'],[365,439,'hurt']
+  ],{1:[2,23],7:[8,27],12:[13,30],18:[19,34],21:[0,22],25:[26,5],29:[30,10],32:[33,16],35:[22,20]})
+  B.inPulse=(s,i)=>(i<B.maps.radio.outer)===s.sonar
   B.initEvent=s=>{
+    if(s.rules.map==='radio')s.sonar=true
     const e=B.maps[s.rules.map].event
     if(e.type==='patrol')s.patrol={pos:e.origin,dir:1}
     if(e.type==='tide')s.flood=false
   }
   B.roundEvent=s=>{
     const {event:e,outer}=B.maps[s.rules.map]
+    if(e.type==='sonar'){
+      const tiles=B.maps.radio.tiles
+      let count=0
+      for(const p of s.players){
+        if(!p.hp||!B.inPulse(s,p.pos)||B.block(s,p))continue
+        const from={pos:p.pos}
+        p.pos=tiles[tiles[p.pos].next[0]].next[0]
+        B.visual(s,'sonar',from,p)
+        count++
+      }
+      s.sonar=!s.sonar
+      B.note(s,'声呐推移 '+count+' 人 · 下次'+(s.sonar?'外':'内')+'环','sonar')
+    }
     if(e.type==='patrol'){
       const patrol=s.patrol
       for(let i=0;i<e.steps;i++){
@@ -97,6 +129,6 @@
     if(s.patrol?.pos===p.pos)B.hit(s,p,30)
     if(s.flood&&e.low.includes(p.pos))B.hit(s,p,e.damage)
   }
-  B.eventLabel=s=>s.patrol?'邮鸮 #'+s.patrol.pos+(s.patrol.dir>0?' 顺行':' 逆行'):
+  B.eventLabel=s=>s.rules.map==='radio'?'声呐预警 · '+(s.sonar?'外':'内')+'环下轮推两格':s.patrol?'邮鸮 #'+s.patrol.pos+(s.patrol.dir>0?' 顺行':' 逆行'):
     s.rules.map==='candy'?(s.flood?'沸糖 −7':'糖浆冷却'):'涡轮 '+(s.wind?'+2 步':'+3 钥匙')
 })()

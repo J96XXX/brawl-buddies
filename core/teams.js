@@ -27,6 +27,12 @@
       team.ids.push(p.id)
       for(const stat of ['keys','cups','points'])team[stat]+=p[stat]
     }
-    return ranks.sort((a,b)=>b.cups-a.cups||b.points-a.points||b.keys-a.keys||a.id-b.id)
+    const fair=s.rules.fair&&s.players.length%ranks.length!==0
+    if(fair){
+      const largest=Math.ceil(s.players.length/ranks.length)
+      for(const team of ranks)team.goal=Math.ceil(s.rules.target*team.ids.length/largest)
+    }
+    const compare=(a,b,key)=>fair?b[key]*a.ids.length-a[key]*b.ids.length:b[key]-a[key]
+    return ranks.sort((a,b)=>compare(a,b,'cups')||compare(a,b,'points')||compare(a,b,'keys')||a.id-b.id)
   }
 })()

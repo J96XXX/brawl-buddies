@@ -5,7 +5,7 @@
     init(m) {
       m.ledges=[[25,520,163],[235,452,110],[420,381,120],[610,320,110],
         [797,251,164],[610,175,110],[414,117,130],[189,80,143]]
-      m.actors.forEach((a,i)=>Object.assign(a,{x:65+i*10,y:520,vy:0,base:0,on:true}))
+      m.actors.forEach((a,i)=>Object.assign(a,{x:65+i*10,y:520,vy:0,base:0,on:true,grace:0,buffer:0}))
     },
     ai(m,a,s) {
       const next=m.ledges[a.base+1]
@@ -20,7 +20,14 @@
     },
     step(m){
       for(const a of m.actors)if(!a.done&&!a.cooldown){
-        if(a.on&&(a.down&16)){a.vy=-19;a.on=false}
+        if(a.down&16)a.buffer=3
+        if(a.on)a.grace=2
+        if(a.buffer>0&&a.grace>0){
+          a.vy=-19;a.on=false;a.grace=a.buffer=0;B.pulse(m,a,'jump')
+        }else{
+          if(!a.on&&a.grace>0)a.grace--
+          if(a.buffer>0)a.buffer--
+        }
         a.x=B.clamp(a.x+8*(!!(a.k&2)-!!(a.k&1)),15,985)
         const oldY=a.y
         a.vy+=1.45;a.y+=a.vy;a.on=false
@@ -37,7 +44,7 @@
         }
         if(a.y>m.ledges[a.base][1]+85){
           const [x,y,w]=m.ledges[a.base]
-          Object.assign(a,{x:x+w/2,y,on:true,vy:0,cooldown:11})
+          Object.assign(a,{x:x+w/2,y,on:true,vy:0,cooldown:11,grace:0,buffer:0})
           B.pulse(m,a,'miss')
         }
       }
