@@ -1,0 +1,183 @@
+(() => {
+  'use strict'
+  const B=globalThis.BB
+  const map=s=>B.maps[s.rules.map]
+  B.active=s=>s.players[s.order[s.cursor]]
+  function refill(s,key) {
+    const list=map(s)[key].filter(i=>i!==s[key]&&i!==s.chest&&i!==s.supply)
+    s[key]=B.pick(s,list)
+  }
+  B.create=(rules={},profiles=[],seed=1)=>{
+    rules=B.rules(rules)
+    const s={seed:(seed>>>0)||1,rules,tick:0,serial:0,log:[],round:1,cursor:0,
+      order:[],players:[],inputs:Array(rules.size).fill(0),taps:Array(rules.size).fill(0),
+      lands:{},drops:{},clouds:[],wind:false,pool:[],mini:null,steps:0,die:0}
+    for(let id=0;id<rules.size;id++){
+      const profile=profiles[id], bot=!profile||!!profile.bot
+      const look=B.profile(profile,id)
+      if(!profile) look.name+=' AI'
+      s.players.push({...look,id,bot,hp:30,keys:15,pos:map(s).start,bag:[B.pick(s,B.normal)],cups:0,
+        ink:0,points:0,stats:{wins:0,taken:0,dealt:0}})
+      s.order.push(id)
+    }
+    refill(s,'chest');refill(s,'supply')
+    if(rules.mode==='mini') B.beginMini(s)
+    else B.prepare(s)
+    return s
+  }
+  const goal=s=>s.rules.mode==='board' && s.players.some(a=>a.cups>=s.rules.target)
+  function mist(s,p) {
+    for(const c of s.clouds) if(c.pos===p.pos) B.hit(s,p,6,c.owner,true)
+  }
+  B.prepare=s=>{
+    const p=B.active(s)
+    p.sleep=p.used=false
+    p.locked=p.ink>0
+    s.steps=s.die=0
+    if(!p.hp){
+      p.hp=30;p.pos=map(s).start
+      B.note(s,p.name+' 满血返航','heal',p.id)
+    }
+    if(p.ink>0){p.ink--;B.hit(s,p,4,p.inker)}
+    mist(s,p)
+    B.phase(s,p.hp?'turn':'pause',p.hp?400:15)
+  }
+  B.cross=(s,p,claim=true)=>{
+    const tile=map(s).tiles[p.pos]
+    if(s.drops[p.pos]){
+      p.keys+=s.drops[p.pos];delete s.drops[p.pos]
+      B.note(s,p.name+' 捡起散落钥匙','coin',p.id)
+    }
+    if(p.pos===s.chest){
+      if(p.keys>=40){
+        p.keys-=40;p.cups++;refill(s,'chest')
+        B.note(s,p.name+' 开箱赢得奖杯！','win',p.id)
+      } else B.note(s,'宝箱还差 '+(40-p.keys)+' 把钥匙')
+    }
+    if(p.pos===s.supply){
+      const item=B.pick(s,B.special)
+      B.give(p,item);refill(s,'supply')
+      B.note(s,p.name+' 获得 '+B.items[item][0],'power',p.id)
+    }
+    mist(s,p)
+    if(!p.hp||!claim) return
+    if(tile.type==='jet'){
+      const e=map(s).event
+      if(s.wind) s.steps+=e.advance
+      else p.keys+=e.bonus
+      B.note(s,s.wind?'涡轮加速 +'+e.advance+' 步':'涡轮 +'+e.bonus+' 钥匙','power',p.id)
+    }
+    if(tile.group){
+      const land=s.lands[tile.group]
+      if(!land) B.phase(s,'claim',180)
+      else if(land.owner!==p.id){
+        const owner=s.players[land.owner]
+        if(land.drain==='hp'){
+          const n=B.hit(s,p,4,owner.id)
+          if(owner.hp) owner.hp=Math.min(30,owner.hp+n)
+        } else if(!B.block(s,p)) {
+          const n=Math.min(4,p.keys)
+          p.keys-=n;owner.keys+=n
+          B.note(s,'领地收费 −'+n+' 钥匙','coin',p.id)
+        }
+      }
+    }
+  }
+  function land(s,p) {
+    switch(map(s).tiles[p.pos].type){
+      case 'hurt':B.hit(s,p,8);break
+      case 'heal':
+        p.hp=Math.min(30,p.hp+10); B.note(s,'维修站 +10 体力','heal',p.id);break
+      case 'keys':p.keys+=5; B.note(s,'补给 +5 钥匙','coin',p.id);break
+      case 'item':{
+        const key=B.pick(s,B.normal)
+        B.give(p,key); B.note(s,'获得 '+B.items[key][0],'power',p.id);break
+      }
+      case 'valve':
+        s.wind=!s.wind
+        B.note(s,'汽阀换挡 · '+(s.wind?'涡轮加速':'涡轮产钥匙'),'power',p.id);break
+    }
+    B.phase(s,'pause',18)
+  }
+  function advance(s,p,dest) {
+    p.pos=dest;s.steps--
+    B.phase(s,'walk',6)
+    B.cross(s,p)
+    if(!p.hp) B.phase(s,'pause',18)
+  }
+  B.command=(s,id,c)=>{
+    if(!c||!s.players[id]||s.phase==='end') return false
+    const p=B.active(s)
+    if(c.type==='key' && (s.phase==='play'||(s.phase==='remote'&&p.id===id))){
+      const k=B.num(c.k,0,31)
+      s.taps[id]|=k & ~s.inputs[id]
+      s.inputs[id]=k
+      return true
+    }
+    if(p.id!==id) return false
+    if(s.phase==='turn'){
+      if(c.type==='use') return B.use(s,p,c.index,c.target)
+      if(c.type==='roll'){
+        s.steps=s.die=1+Math.floor(B.rand(s)*8)
+        B.note(s,p.name+' 掷出 '+s.die+' 点','roll',id)
+        B.phase(s,'walk',15)
+        return true
+      }
+    }
+    if(c.type==='route' && s.phase==='route' && map(s).tiles[p.pos].next.includes(c.to)){
+      advance(s,p,c.to);return true
+    }
+    if(c.type==='claim' && s.phase==='claim' && ['hp','keys'].includes(c.drain)){
+      s.lands[map(s).tiles[p.pos].group]={drain:c.drain,owner:id}
+      B.phase(s,'walk',6);return true
+    }
+    return false
+  }
+  function newRound(s) {
+    s.round++;s.cursor=0
+    s.clouds=s.clouds.filter(c=>--c.life>0)
+    if(s.beast) for(let i=0;i<3;i++){
+      s.beast.pos=map(s).tiles[s.beast.pos].next[0]
+      for(const p of s.players) if(p.pos===s.beast.pos) B.hit(s,p,30,s.beast.owner)
+    }
+    s.mini=null
+    B.prepare(s)
+  }
+  B.tick=s=>{
+    if(s.phase==='end') return
+    s.tick++;s.left--
+    const p=B.active(s), elapsed=s.tick-s.since
+    switch(s.phase){
+      case 'turn': case 'route': case 'claim':
+        if(!s.left || (p.bot && elapsed>=13)) B.think(s,p)
+        break
+      case 'remote': B.steerMine(s,p);break
+      case 'walk':
+        if(s.left) break
+        if(!s.steps) land(s,p)
+        else {
+          const next=map(s).tiles[p.pos].next
+          if(next.length>1) B.phase(s,'route',200)
+          else advance(s,p,next[0])
+        }
+        break
+      case 'pause':
+        if(s.left) break
+        if(goal(s)) B.award(s)
+        else if(s.cursor+1<s.players.length){s.cursor++;B.prepare(s)}
+        else B.beginMini(s)
+        break
+      case 'intro': if(!s.left) B.phase(s,'count',60);break
+      case 'count': if(!s.left) B.phase(s,'play',B.minis[s.mini.id].time);break
+      case 'play': B.playMini(s);break
+      case 'rank':
+        if(s.left) break
+        if(goal(s)) B.award(s)
+        else if(s.mini.duel){s.mini=null;B.phase(s,'turn',300)}
+        else if(s.round>=s.rules.rounds) B.award(s)
+        else if(s.rules.mode==='mini'){s.round++;B.beginMini(s)}
+        else newRound(s)
+        break
+    }
+  }
+})()
