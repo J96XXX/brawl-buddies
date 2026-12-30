@@ -61,9 +61,16 @@
       return t.goal?t.cups/t.ids.length:t.cups
     }
     const order=s.players.slice().sort((a,b)=>score(a)-score(b)||b.keys-a.keys||a.points-b.points||a.id-b.id)
-    const p=order.find(q=>B.balance(s,q)>=32)||order[0],at=p.hp?p.pos:map.start
+    const lead=score(order.at(-1))
+    const behind=order.filter(q=>score(q)<lead)
+    const target=behind.length?behind:order
+    const p=target.find(q=>B.balance(s,q)>=40)||target.find(q=>B.balance(s,q)>=32)||target[0]
+    const at=p.hp?p.pos:map.start
     const near=candidates.filter(i=>d[at][i]>=1&&d[at][i]<=6)
     const pool=near.length?near:candidates.filter(i=>i!==at)
-    if(pool.length)s.flash=B.pick(s,pool)
+    // Prefer an approach where a funded leader has no shorter or equal path.
+    const rivals=behind.length?order.filter(q=>score(q)===lead&&B.balance(s,q)>=40):[]
+    const clear=near.filter(i=>rivals.every(q=>d[q.hp?q.pos:map.start][i]>d[at][i]))
+    if(pool.length)s.flash=B.pick(s,clear.length?clear:pool)
   }
 })()
