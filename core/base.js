@@ -30,11 +30,23 @@
   B.register = plugin => { B.minis[plugin.id] = plugin }
   B.names = ['橘力','薄荷','桃桃','伏特','阿莓','墨团','啵比','栗宝']
   B.colors = ['#ff913a','#35e2bf','#ff79ab','#ffdc43','#b494ff','#6f9bff','#ff5b5d','#beed52']
+  // Keep display text separate from the comparison form used for local rules.
+  B.cleanText=value=>typeof value==='string'?value.normalize('NFC')
+    .replace(/[\s\p{Cc}]+/gu,' ').replace(/[\p{Cf}\p{Cs}\u2800\u3164\uffa0]/gu,'')
+    .replace(/ +/g,' ').trim():''
+  B.textKey=value=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{S}]/gu,'')
+  B.nickname=value=>{
+    const name=[...B.cleanText(value)].slice(0,10).join('').trim()
+    const key=B.textKey(name)
+    if(!key||/^(?:系统(?:通知|消息)?|房主|管理员|客服|官方(?:客服)?|admin|moderator|system|p[1-8])$/.test(key))return ''
+    if(/(?:傻逼|操你妈|去死吧|死全家|fuckyou)/.test(key))return ''
+    return name
+  }
   B.profile = (raw, i=0) => {
     const p = raw || {}
     const hero = B.num(p.hero,0,7,i)
     return {hero, color:B.num(p.color,0,7,hero), hat:B.num(p.hat,0,3),
-      name:typeof p.name === 'string' && p.name.trim() ? [...p.name.trim()].slice(0,10).join('') : B.names[hero]}
+      name:B.nickname(p.name)||B.names[hero]}
   }
   B.classic=['push','pass','traffic','storm','race','dig','math','beat']
   B.second=[...B.classic,'cloud','tank','maze','crown','laser','ski','echo','gallery']
