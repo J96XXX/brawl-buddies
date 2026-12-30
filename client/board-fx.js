@@ -3,6 +3,100 @@
   const {circle,box,text,line,burst,ink,yellow,aqua}=D
   const live=[]
   let seen=0,lastTick=-1,zoom=1,focusX=600,focusY=330,roll=-1
+  // Draw behind the islands. Keep high-contrast detail along the outside edge.
+  const palettes={
+    jet:['#191659','#4d359b','#1264a0','#78edff','#406bcb'],
+    patrol:['#3452a1','#d995bd','#91679f','#fff6bc','#8667aa'],
+    tide:['#592451','#fe805e','#6b2259','#ffddb1','#ae4971'],
+    sonar:['#087997','#0a153c','#103069','#4de6e0','#106493']
+  }
+  function sky(type){
+    const c=D.ctx,t=D.clock,[top,bottom]=palettes[type]
+    c.save()
+    c.beginPath();c.roundRect(1,1,1198,658,40);c.clip()
+    box(0,0,1200,660,40,D.gradient(top,bottom,660))
+    if(type==='jet'){
+      for(let i=1;i<=56;i++){
+        const x=i*317%1200,y=i*173%660
+        circle(x,y,1+i%3,'#d0faff99')
+        if(i%7===0){
+          const r=7+2*Math.sin(t*2+i)
+          line(x-r,y,x+r,y,2,aqua);line(x,y-r,x,y+r,2,'white')
+        }
+      }
+      c.translate(106,83);c.rotate(-.38)
+      circle(0,0,65,'#8d69f2','#ffd0f6',4)
+      circle(-12,-9,52,'#f49fc3');circle(-27,-25,31,'#ffc28e')
+      circle(0,1,110,null,'#fdd8a667',7,22)
+      c.beginPath();c.ellipse(0,1,110,22,0,0,Math.PI)
+      c.strokeStyle='#fff2a2';c.lineWidth=7;c.stroke()
+    }else if(type==='patrol'){
+      for(let i=0;i<20;i++){
+        const x=i*67-26,y=620+18*Math.sin(i+t*.4)
+        circle(x,y,89,'#ffdbc4')
+        circle(x,y+24,86,'#fff6df')
+      }
+      for(const [x,y,r] of [[80,90,1],[1112,73,.76],[986,45,.43]]){
+        c.save();c.translate(x,y+8*Math.sin(t+x));c.scale(r,r)
+        for(const k of [-1,1])line(26*k,16,k*12,59,3,'#55345e')
+        box(-15,54,30,19,6,'#f7975f','#573764')
+        for(let j=0;j<3;j++)circle(0,-9,46-15*j,j%2?'#fff4cb':'#ff6a80',null,0,52)
+        line(-10,42,10,42,6,'#ffbf54')
+        c.restore()
+      }
+    }else if(type==='tide'){
+      for(let i=0;i<26;i++){
+        const x=i*49,y=18+(i*31)%34
+        circle(x,y,36,'#ed896c',null,0,38)
+        circle(x,y-9,36,'#ffdfad',null,0,36)
+        line(x-9,y+3,x-3,y+10,5,i%2?'#ff6390':'#01aabe')
+      }
+      for(const x of [65,1132]){
+        line(x,501,x,700,15,'#ffe7c1')
+        circle(x,521,58,'#ff6f97','#ffe7c1',5)
+        c.beginPath()
+        for(let j=0;j<68;j++){
+          const a=j*.22+t*.2
+          c.lineTo(x+j*.74*Math.cos(a),521+j*.74*Math.sin(a))
+        }
+        c.lineWidth=10;c.strokeStyle='#fff4d6';c.stroke()
+      }
+    }else{
+      for(let i=0;i<6;i++){
+        const x=i*230+45+Math.sin(t*.51+i)*15
+        line(x,-60,x-155,380,46,'#76ffeb17')
+        line(x+48,-60,x-106,380,10,'#76ffeb21')
+      }
+      for(const [x,y] of [[95,89],[1114,534],[47,530],[1115,82]]){
+        const h=y+9*Math.sin(t*1.5+x)
+        for(let j=-2;j<=2;j++){
+          c.beginPath();c.moveTo(x+j*11,h)
+          const k=Math.sin(j+t*3)*13
+          c.bezierCurveTo(x+j*10+k,h+21,x+j*10-k,h+33,x+j*11,h+55-j*j*6)
+          c.lineWidth=4;c.strokeStyle='#70eaffac';c.stroke()
+        }
+        circle(x,h-7,34,'#9b88e9b5','#9deeff',3,23)
+        circle(x-11,h-16,12,'#e5ffffa0',null,0,6)
+        circle(x,h+6,28,'#79fff0ba',null,0,7)
+      }
+    }
+    c.restore()
+  }
+  function islands(map){
+    const {sky:light,base,rim,floor,islands}=map.art
+    const type=map.event.type
+    const [, ,wall,edge,road]=palettes[type]
+    sky(type)
+    for(const [x,y,w,h] of islands){
+      circle(x,y+32,w,wall,ink,6,h)
+      circle(x,y+19,w,base,edge+'90',4,h)
+      const top=D.ctx.createLinearGradient(x-w*.3,y-h,x+w*.3,y+h)
+      top.addColorStop(0,light);top.addColorStop(.61,floor);top.addColorStop(1,base)
+      circle(x,y,w,top,rim,5,h)
+      circle(x,y,w-9,null,'#ffffff38',4,h-9)
+    }
+    return [edge,road]
+  }
   function prepare(s,dt){
     const p=B.active(s),map=B.maps[s.rules.map]
     if(lastTick>s.tick){seen=0;roll=-1;live.length=0;zoom=1;focusX=600;focusY=330}
@@ -13,9 +107,9 @@
       if(s.tick-e.tick>21)continue
       const colors={revive:'#7bfdb3',ko:'#ff6583',burst:'#f7b73c',explode:'#ff7b2e',nova:aqua,smash:'#ff719b'}
       const tint=colors[e.kind]||'#fc9994'
-      live.push({...e,tint,start:D.clock})
-      burst(e.tx,e.ty-15,tint,e.kind==='hit'?8:21)
-      if(!['revive','chest','sonar'].includes(e.kind))D.shake(['ko','explode','nova'].includes(e.kind)?1.24:.61)
+      if(!B.reduced)live.push({...e,tint,start:D.clock})
+      burst(e.tx,e.ty-15,tint,e.kind==='hit'?7:15)
+      if(e.kind==='ko'||e.kind==='hit')D.impact(e.id,e.kind==='ko'?.78:.39)
       if(!['hit','chest','sonar'].includes(e.kind))B.sound.play(e.kind)
     }
     const walking=s.phase==='walk'&&s.left<=6
@@ -23,6 +117,7 @@
     const factor=1-Math.exp(-dt*7)
     focusX+=(target.x-focusX)*factor;focusY+=(target.y-focusY)*factor
     zoom+=((walking?1.13:s.phase==='route'?1.04:1)-zoom)*factor
+    if(B.reduced){zoom=1;live.length=0}
     const c=D.ctx
     c.save()
     c.translate(-(zoom-1)*focusX,-(zoom-1)*focusY)
@@ -197,15 +292,15 @@
     if(s.phase!=='walk'||s.left>15||s.steps!==s.die||s.left<=0||s.tick-s.since>14)return
     if(s.rolledAt!=null&&s.since!==s.rolledAt)return
     const t=B.clamp((s.tick-s.since+D.fraction)/14,0,1)
-    const face=t<.6?1+(Math.floor(t*17)%8):s.die
-    const y=320-Math.sin(Math.min(1,t*1.6)*Math.PI)*103
+    const face=!B.reduced&&t<.6?1+(Math.floor(t*17)%8):s.die
+    const y=B.reduced?320:320-Math.sin(Math.min(1,t*1.6)*Math.PI)*103
     if(t>=.6&&roll!==s.since){
-      roll=s.since;burst(600,337,yellow,24);B.sound.play('land');D.shake(.54)
+      roll=s.since;burst(600,337,yellow,24);B.sound.play('land');if(D.focus.includes(B.active(s).id))D.shake(.24)
     }
     circle(600,397,76+16*t,'#1b0b4566',null,0,22)
     c.save();c.translate(600,y)
-    c.rotate(Math.max(0,1-t/.6)*Math.PI*1.8)
-    const scale=.75+Math.min(.32,t)+Math.sin(Math.max(0,t-.57)*16)*.1
+    if(!B.reduced)c.rotate(Math.max(0,1-t/.6)*Math.PI*1.8)
+    const scale=B.reduced?1:.75+Math.min(.32,t)+Math.sin(Math.max(0,t-.57)*16)*.1
     c.scale(scale,scale)
     box(-69,-49,138,133,26,'#fa942d',ink,8)
     box(-69,-67,138,135,26,'#fff8cf',ink,8)
@@ -213,5 +308,5 @@
     text(face,0,-6,79,ink,null)
     c.restore()
   }
-  B.boardFX={prepare,props,environment,finish}
+  B.boardFX={prepare,islands,props,environment,finish}
 })()
