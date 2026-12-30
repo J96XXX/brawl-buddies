@@ -14,12 +14,31 @@
     nextClip=performance.now()+3250
     B.sound.play('score')
   }
-  let uncovered=-1
+  let uncovered=-1,recentChat=[]
   let guided=storage.get('guided',false),tour=false
   let stage='',stamp='',lastSound=0,lastBeat='',toastId,lastMsg='',lastPhase=''
   const held=new Map(), sent=new Map()
   B.sound.on=storage.get('sound',true)
   B.sound.music=storage.get('music',true)
+  const systemMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const display=storage.get('display',{})
+  const prefs={contrast:display.contrast===true,large:display.large===true,reduced:display.reduced===true}
+  function applyDisplay(){
+    B.palette(prefs.contrast)
+    B.large=prefs.large
+    B.reduced=prefs.reduced||!!systemMotion?.matches
+    for(const key of Object.keys(prefs)) {
+      document.documentElement?.classList.toggle(key,B[key])
+      const control=$('#'+key)
+      if(control){
+        control.textContent=B.displayLabel(key)
+        control.setAttribute?.('aria-pressed',String(B[key]))
+      }
+    }
+    if(B.reduced)auto=false
+  }
+  applyDisplay()
+  systemMotion?.addEventListener?.('change',()=>{applyDisplay();refreshView()})
   $('#sky').innerHTML=B.sky()
   function notify(message) {
     $('#toast').textContent=message
@@ -45,10 +64,13 @@
   }
   function home(){
     net?.close()
-    net=room=game=null;me=0;kind='';humans=1
+    net=room=game=null;me=0;kind='';humans=1;recentChat=[]
     document.body.className=''
     reset()
     rules=B.rules(storage.get('rules',{}))
+    paintHome()
+  }
+  function paintHome(){
     app.innerHTML=B.cover()
     $('#wardrobe').innerHTML=btn('edit:0',B.avatar(profiles[0])+'角色装扮'+icon('shirt'),'dress')
     toolbar()
@@ -61,6 +83,21 @@
     toolbar()
     if(!guided&&!tour&&me!==-1)click('guide:0')
   }
+  function refreshView(){
+    if(game){
+      if(game.phase==='end'){
+        app.innerHTML=B.results(game,!net||room.host===me)
+        if($('#clip'))$('#clip').innerHTML=B.reelCard(game,clip)
+        const replay=$('[data-do="replay"]')
+        if(replay)replay.textContent=auto?'暂停':'播放'
+      }else if(B.isMeeting(game)||game.phase==='rank'){
+        stage='';render(true)
+      }else {stamp='';render(true)}
+    }else if(stage!=='connecting'){
+      if(kind)lobby()
+      else paintHome()
+    }
+  }
   function setRules(delta){
     const next=B.rules({...rules,...delta})
     if(net) return net.send({type:'config',rules:next})
@@ -72,9 +109,15 @@
   function state(r,seat,first){
     if(!net) return
     const old=game
+    const same=first&&old&&r.game&&seat===me&&old.phase===r.game.phase&&old.since===r.game.since&&
+      old.round===r.game.round&&old.mini?.id===r.game.mini?.id&&old.mini?.duel===r.game.mini?.duel&&
+      (old.phase!=='remote'||B.active(old).id===B.active(r.game).id)
     if(first){
       sent.clear()
-      if(old){stage=stamp=lastPhase='';uncovered=-1;lastSound=r.game?.serial||0}
+      if(old){
+        stage=stamp=lastPhase='';uncovered=-1
+        if(modal.querySelector('[data-do^="use:"]'))show()
+      }
     }
     if(old?.phase==='end' && room?.host!==r.host)stage=''
     me=seat;room=r;rules=r.rules;game=r.game
@@ -82,12 +125,13 @@
     if(!game)lobby()
     else {
       if(!old)toolbar()
-      render(first&&old?.phase===game.phase&&old?.mini?.id===game.mini?.id&&old?.round===game.round)
+      if(first)lastSound=game.serial||0
+      render(!!same)
       if(first)sync()
       const msg=r.chat.at(-1)
       if(msg && JSON.stringify(msg)!==lastMsg){
         lastMsg=JSON.stringify(msg)
-        if(!$('#messages'))notify(msg.name+'　'+msg.text)
+        if(!$('#messages'))notify('P'+(msg.id+1)+' · '+msg.name+'　'+msg.text)
       }
     }
     if($('#messages'))$('#messages').innerHTML=B.chat(room)
@@ -125,6 +169,16 @@
     if(stage==='connecting') home()
     else show()
   }
+  function speak(type,value){
+    if(!net||me<0)return false
+    const text=B.wire.message(type,value)
+    if(!text){notify('请发送 1 至 80 个可见字符');return false}
+    const next=B.wire.chatWindow(recentChat,text,performance.now())
+    if(!next){notify('发言过快或内容重复，请稍后再试');return false}
+    if(!net.send({type,text})){notify('连接恢复后再发送');return false}
+    recentChat=next
+    return true
+  }
   function click(value){
     const [key,index,arg]=value.split(':')
     const i=Number(index),p=game?B.active(game):null
@@ -139,6 +193,16 @@
         B.sound.wake();toolbar();break
       case 'help':show(dialog('星港指南',B.help(),'wide'));break
       case 'settings':show(dialog('设置',B.settings(url,!!game)));break
+      case 'display':
+        if(!Object.hasOwn(prefs,index))break
+        if(index==='reduced'&&systemMotion?.matches&&!prefs.reduced){
+          notify('系统已启用减少动效');break
+        }
+        prefs[index]=!prefs[index]
+        storage.set('display',prefs)
+        applyDisplay()
+        refreshView()
+        break
       case 'music':
         storage.set('music',B.sound.music=!B.sound.music)
         $('.stack button').textContent='背景音乐　'+(B.sound.music?'开启':'关闭')
@@ -162,16 +226,18 @@
         break
       }
       case 'chat':show(dialog('房间频道',B.chatBox(room,me)));break
-      case 'emoji':net.send({type:'emote',text:B.wire.emotes[i]});break
+      case 'emoji':speak('emote',B.wire.emotes[i]);break
       case 'send':
-        if($('#chat').value.trim())net.send({type:'chat',text:$('#chat').value})
-        $('#chat').value='';break
+        if($('#chat')&&speak('chat',$('#chat').value))$('#chat').value=''
+        break
       case 'edit':edit(i);break
       case 'hero':
         if(draft.name===B.names[draft.hero])draft.name=B.names[i]
         draft.hero=i;draft.color=i;paintDraft();break
       case 'color':case 'hat':draft[key]=i;paintDraft();break
       case 'saveLook':
+        if([...B.cleanText(draft.name)].length>10)return notify('昵称最多 10 个字符')
+        if(draft.name.trim()&&!B.nickname(draft.name))return notify('该昵称不可用，请换一个')
         profiles[editing]=B.profile(draft)
         storage.set('look'+editing,profiles[editing]);close()
         if(net)net.send({type:'look',profile:profiles[0]})
@@ -273,7 +339,7 @@
       if(!thisResume)held.clear()
       sent.clear()
       if(s.phase==='end'){
-        clip=0;auto=!!s.reel?.length;nextClip=performance.now()+3250
+        clip=0;auto=!B.reduced&&!!s.reel?.length;nextClip=performance.now()+3250
       }
       app.innerHTML=meeting?B.airwaves(s,ids(),!!net,uncovered):finish?B.results(s,!net||room.host===me):playView(s,mini)
     }
@@ -281,7 +347,12 @@
     const timer=$('#timer')
     if(timer){
       const label=Math.ceil(s.left/20)+'s'
-      if(timer.textContent!==label)timer.textContent=label
+      if(timer.textContent!==label){
+        timer.textContent=label
+        const urgent=s.phase!=='count'&&s.left>0&&s.left<=60
+        timer.className=urgent?'urgent':''
+        if(urgent&&!thisResume&&['route','turn','claim'].includes(s.phase)&&mine(p))B.sound.play('beat')
+      }
     }
     if(s.phase==='count'){
       const marker=Math.ceil(s.left/20)
@@ -341,6 +412,7 @@
   document.addEventListener('keydown',e=>{
     if(e.code==='Escape'){modal.firstChild?close():click('settings');return}
     if(modal.firstChild){
+      if(e.isComposing||e.repeat)return
       if(e.code==='Enter' && $('#chat'))click('send')
       else if(e.code==='Enter' && $('#code'))click('online:join')
       return
