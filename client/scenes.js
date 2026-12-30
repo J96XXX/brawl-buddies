@@ -39,7 +39,16 @@
       })
       line(212,80,212,16,6,ink)
       polygon([[212,16],[266,32],[212,48]],'#ff4468')
-      for(const a of m.actors)player(a,s,a.x,a.y-13,40,a.done)
+      for(const a of m.actors){
+        if(!a.on&&D.focus.includes(a.id)){
+          const ledge=m.ledges.slice(a.base,a.base+2).find(([x,y,w])=>a.x>=x&&a.x<=x+w&&y>=a.y)
+          if(ledge){
+            circle(a.x,ledge[1],14,'#49216f88',yellow,2,4)
+            if(a.buffer)text('↑',a.x,ledge[1]+17,20,yellow)
+          }
+        }
+        player(a,s,a.x,a.y-13,40,a.done)
+      }
     },
     tank(m,s){
       field('#484969','#282640')
@@ -62,7 +71,16 @@
           for(let x=-20;x<=20;x+=13)line(x,dy+3,x,dy+11,3,'#a0b3dc')
         }
         box(-25,-15,49,30,8,tint,ink,4)
-        box(8,-8,a.cooldown>11?29:42,16,4,tint,ink,4)
+        const recoil=a.cooldown>11&&!B.reduced
+        box(8,-8,recoil?29:42,16,4,tint,ink,4)
+        if(recoil){
+          polygon([[37,-5],[51,-13],[48,-4],[67,0],[48,4],[51,13],[37,5]],yellow,'#ff733b')
+          line(39,0,51,0,5,'white')
+        }
+        if(D.focus.includes(a.id)&&!a.cooldown){
+          line(53,0,60,0,4,aqua)
+          line(68,0,73,0,3,'white')
+        }
         c.restore()
         if(a.guard)circle(a.x,a.y,39,'#ffffff2b','#c4eeff',3)
         player(a,s,a.x,a.y-6,32)
