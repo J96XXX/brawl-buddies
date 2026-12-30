@@ -23,12 +23,15 @@
       for(const a of m.actors){
         if(a.guard)a.guard--
         const x=a.x,y=a.y
+        const dx=!!(a.k&2)-!!(a.k&1),dy=!!(a.k&8)-!!(a.k&4)
+        if(dx||dy)a.angle=Math.atan2(dy,dx)
         B.move(a,5)
-        if(x!==a.x||y!==a.y)a.angle=Math.atan2(a.y-y,a.x-x)
         // Resolve each axis separately so a diagonal input slides along cover.
         if(blocked(m,a.x,y,23))a.x=x
         if(blocked(m,a.x,a.y,23))a.y=y
-        if((a.k&16)&&!a.cooldown){
+        if((a.down&16)&&a.cooldown>0&&a.cooldown<=2)a.fireAt=m.t+a.cooldown
+        if(((a.k&16)||a.fireAt===m.t)&&!a.cooldown){
+          delete a.fireAt
           a.cooldown=14
           m.shells.push({x:a.x,y:a.y,dx:18*Math.cos(a.angle),dy:18*Math.sin(a.angle),id:a.id})
           B.pulse(m,a,'fire')
