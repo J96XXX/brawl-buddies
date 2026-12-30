@@ -34,6 +34,7 @@
       catch{return fail('中继地址无效')}
       const socket=ws
       let welcomed=false,last=-1,epoch
+      const retired=new Set()
       // Some mobile stacks never deliver close after a broken link.
       function watch(ms){
         clearTimeout(timeout)
@@ -58,7 +59,9 @@
             B.storage.set('resume',{url,code,token})
           }
         }
+        if(p.type==='state'&&((p.code!=null&&p.code!==code)||retired.has(p.epoch)||(epoch&&!p.epoch)))return
         if(p.type==='state'&&welcomed&&p.epoch&&p.epoch!==epoch){
+          if(epoch)retired.add(epoch)
           if(epoch)onStatus('房间已从检查点恢复')
           epoch=p.epoch;last=-1;ready=false
         }
