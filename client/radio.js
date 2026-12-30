@@ -28,11 +28,12 @@
     const name={signal:'秘密调频',discuss:'电台讨论',vote:'匿名指认',verdict:'验票揭晓'}[phase]
     const detail={signal:'侦探合力屏蔽一个频道。★ 行动效果多 1 点。'+(r.count===1?echoGuide:'红标指向干扰所在频道。'),
       discuss:r.trace>=0?'追踪成功！红标指向真实频道。':r.count===1?'红标可能来自转频，结合历轮涉频记录推理。':'对照历轮信号次数，聊聊谁可疑。',vote:'唯一最高票公开身份，平票无人揭晓。超时视作弃票。',verdict:message+' · 弃票 '+(r.abstain??0)+' 票'}[phase]
+    const palette=B.contrast?B.teamColors:bands
     const rows=s.players.map(p=>{
       const i=p.id,b=r.bands[i],caught=r.caught.includes(i)
       const label=caught?'卧底落网':r.cleared.includes(i)?'已证清白':B.bandNames[b]
-      return `<section style="--freq:${b<0?'#9993bb':bands[b]}" class="frequency ${r.jam.includes(b)?'hot':''}">${avatar(p)}
-        <div><b>${seat(i)} ${esc(p.name)}</b><small>${label} ${i===r.leader?'★':''}</small>
+      return `<section style="--freq:${b<0?'#9993bb':palette[b]}" class="frequency ${r.jam.includes(b)?'hot':''}">${avatar(p)}
+        <div><b>${seat(i)} ${esc(p.name)}</b><small>${r.jam.includes(b)?'⚠ ':''}${B.mark(b)}${label} ${i===r.leader?'★':''}</small>
         <small>${verdict?r.tally[i]+' 票':'涉频 '+r.heat[i]+' 次'}</small></div></section>`
     }).join('')
     const eligible=ids.some(i=>!r.caught.includes(i))
