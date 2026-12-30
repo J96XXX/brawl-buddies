@@ -1,10 +1,10 @@
 (() => {
   const B=globalThis.BB, ink='#17133b', yellow='#ffdd48', aqua='#51ffff'
   const sprites=new Map(), positions=new Map(), particles=[], animations={}
-  let ctx,clock,frame=0,shake=0,previousTick=-1,changedAt=0,fraction=0
-  const previousActors=new Map()
+  let ctx,clock,teams,frame=0,shake=0,previousTick=-1,changedAt=0,fraction=0
+  const previousActors=new Map(),holdUntil=new Map()
   function sprite(p) {
-    const key=[p.hero,p.color,p.hat].join()
+    const key=[p.hero,B.colors[p.color],p.hat].join()
     if(!sprites.has(key)){
       const image=new Image()
       const svg=B.art.svg('-180 -270 360 400',B.art.head(p)).replace('<svg ','<svg width="252" height="280" ')
@@ -27,6 +27,10 @@
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);style(null,color,w)
   }
   function text(label,x,y,size=20,color='white',stroke=ink,width) {
+    if(B.contrast&&typeof label==='string'){
+      label=label.replace(/P([1-8])/, (_,n)=>B.mark(teams?(n-1)%teams:n-1)+'P'+n)
+    }
+    if(B.large&&size<=26)size=Math.round(size*1.17)
     ctx.font='1000 '+size+'px "Noto Sans CJK SC","Microsoft YaHei",sans-serif'
     ctx.textAlign='center';ctx.textBaseline='middle'
     if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=size*.23;ctx.strokeText(label,x,y,width)}
@@ -44,7 +48,9 @@
       positions.set(id,q)
       return q
     }
-    const a=1-Math.exp(-frame*(mode==='board'?13:31))
+    if(!B.reduced&&clock<holdUntil.get(id))return last
+    const rate=mode==='board'?13:B.paint.focus.includes(id)?58:31
+    const a=1-Math.exp(-frame*rate)
     last.speed=Math.min(1,Math.hypot(x-last.x,y-last.y)/(mode==='board'?45:12))
     last.x+=(x-last.x)*a;last.y+=(y-last.y)*a
     return last
@@ -57,10 +63,14 @@
     animations[p.id]=Math.max(0,bounce-frame*3)
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(size/60,size/60)
     circle(0,17,27,'#1209428a',null,0,9)
-    if(active)circle(0,15,32,'#fff34f61',yellow,3,11)
+    if(active||B.paint.focus.includes(p.id)){
+      circle(0,15,34,'#fff34f44',ink,7,12)
+      circle(0,15,34,null,active?yellow:aqua,4,12)
+      for(const side of [-1,1])line(side*30,14,side*39,14,5,'white')
+    }
     ctx.translate(0,-Math.abs(Math.sin(clock*12))*7*a.speed)
-    ctx.rotate(.05*Math.sin(clock*4+p.id)+Math.sin(clock*37)*.28*bounce)
-    if(stun && Math.floor(clock*13)%2)ctx.globalAlpha=.46
+    if(!B.reduced)ctx.rotate(.05*Math.sin(clock*4+p.id)+Math.sin(clock*37)*.28*bounce)
+    if(stun&&(B.reduced||Math.floor(clock*8)%2))ctx.globalAlpha=B.reduced?.74:.54
     circle(-10,13+Math.sin(clock*21)*4*a.speed,8,c,ink,3,7)
     circle(10,13-Math.sin(clock*21)*4*a.speed,8,c,ink,3,7)
     circle(0,3,18,c,ink,3,12)
@@ -72,7 +82,8 @@
     ctx.restore()
   }
   function burst(x,y,color,count=16) {
-    for(let i=0;i<count && particles.length<130;i++){
+    if(B.reduced)return
+    for(let i=0;i<count && particles.length<84;i++){
       const a=Math.random()*Math.PI*2,v=80+Math.random()*235
       particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-75,t:.4+Math.random()*.36,color})
     }
@@ -123,15 +134,9 @@
     const map=B.maps[s.rules.map],tiles=map.tiles
     // Floating island rims beneath the track.
     B.boardFX.prepare(s,frame)
-    const {islands,sky,base,rim,floor}=map.art
-    for(const [x,y,w,h] of islands) {
-      circle(x,y+32,w,'#302375','#1b1451',7,h)
-      circle(x,y+18,w,'#5141ae','#7e68db',4,h)
-      circle(x,y,w,gradient(sky,base),rim,5,h)
-    }
-    for(const [x,y,w,h] of islands)circle(x,y,w-8,floor,null,0,h-8)
+    const [edge,road]=B.boardFX.islands(map)
     B.boardFX.props(s)
-    for(const [weight,color] of [[39,ink],[30,'#aaa4f0'],[19,'#665abe']]){
+    for(const [weight,color] of [[39,ink],[30,edge],[19,road]]){
       for(const t of tiles)for(const id of t.next){
         const a=tiles[id]
         line(t.x,t.y,a.x,a.y,weight,color)
@@ -167,14 +172,23 @@
       text('≈',t.x-31,t.y,31,aqua)
     }
     const list=s.players.filter(a=>a.hp).sort((a,b)=>(a.id===B.active(s).id)-(b.id===B.active(s).id))
+    const labels=[]
     for(const p of list){
       const a=tiles[p.pos],others=list.filter(q=>q.pos===p.pos),n=others.length,index=others.indexOf(p)
       const x=a.x+(index%4-(Math.min(n,4)-1)/2)*(n>2?29:42)
       const y=a.y-18-37*Math.floor(index/4),current=p===B.active(s)
       actor(p,x,y,current?70:n>2?42:57,current)
       const pt=positions.get(p.id)
-      if(current)text('▼ P'+(p.id+1),pt.x,Math.max(16,pt.y-72+4*Math.sin(clock*6)),20,yellow)
-      else if(n<4)text('P'+(p.id+1),pt.x,pt.y+21,15)
+      labels.push({p,x:pt.x,y:pt.y,n,current})
+    }
+    // Draw identifiers after bodies so a crowded dock cannot hide a seat number.
+    for(const {p,x,y,n,current} of labels){
+      if(current)text('▼ P'+(p.id+1),x,Math.max(16,y-72+4*Math.sin(clock*6)),21,yellow)
+      else {
+        const w=n>2?13:B.contrast?21:17
+        box(x-w,y+9,w*2,19,8,ink,B.colors[p.color],2)
+        text('P'+(p.id+1),x,y+19,14,'white',null,w*2-3)
+      }
     }
     if(s.rover){
       const {x,y}=s.rover
@@ -249,7 +263,12 @@
           box(x-43,a.y-25,86,50,8,'#ec972a')
           text('»',x,a.y-3,44,yellow)
         }
-        if(a.cooldown)line(a.x-18,a.y,a.x-90,a.y,16,yellow)
+        if(a.cooldown){
+          const x=a.x-14,l=27+72*a.cooldown/20
+          line(x,a.y,x-l,a.y,17,'#ee6c42')
+          line(x,a.y,x-.72*l,a.y,9,yellow)
+          for(const k of [-1,1])line(x-16,a.y+k*12,x-l-11,a.y+k*12,3,aqua)
+        }
         text(a.done?'✓':a.next===1?'←':'→',a.x+45,a.y,26)
       }
       line(936,42,936,560,6,'#fff')
@@ -308,28 +327,34 @@
   }
   B.paint={get ctx(){return ctx},get clock(){return clock},get fraction(){return fraction},
     ink,yellow,aqua,circle,box,line,text,gradient,actor,point,burst,positions,ground,
-    shake:power=>{shake=Math.max(shake,power)}}
+    shake:power=>{if(!B.reduced)shake=Math.max(shake,Math.min(.78,power))},
+    impact(id,power){
+      if(B.reduced)return
+      animations[id]=1
+      holdUntil.set(id,clock+(power>.5?.054:.035))
+      if(this.focus.includes(id))this.shake(power)
+    }}
   function mini(s) {
     const m=s.mini
     if(s.phase==='play'&&previousTick!==s.tick){
       let cue=''
       for(const a of m.actors){
         const old=previousActors.get(a.id),pt=positions.get(a.id)
+        const mine=B.paint.focus.includes(a.id)
         if(pt && a.cue && old?.cue!==a.cue.t && m.t-a.cue.t<=4){
-          const damage=a.cue.type==='miss'
-          burst(pt.x,pt.y,damage?'#ff424e':a.cue.type==='score'?yellow:aqua,damage?17:7)
-          if(!s.players[a.id].bot){
-            cue=damage?'hit':a.cue.type
-            if(damage){shake=.43;animations[a.id]=1}
-          }
-        }
-        if(!B.customScenes.has(m.id)&&old && pt && ((!old.out&&a.out)||a.cooldown>old.cooldown)){
+          const type=a.cue.type,damage=type==='miss'
+          const hard=damage&&['tank','drift','cloud','laser'].includes(m.id)
+          if(hard)B.paint.impact(a.id,m.id==='tank'?.56:.34)
+          if(type==='fire'&&m.id==='tank'){
+            burst(a.x+39*Math.cos(a.angle),a.y+39*Math.sin(a.angle),yellow,5)
+          }else burst(pt.x,pt.y+(type==='land'||type==='jump'?14:0),damage?'#ff6178':type==='score'?yellow:aqua,mine?hard?13:6:3)
+          if(mine&&cue!=='hit')cue=hard?'hit':type
+        }else if(!B.customScenes.has(m.id)&&old && pt && ((!old.out&&a.out)||a.cooldown>old.cooldown)){
           const damage=a.out||['storm','traffic'].includes(m.id)||a.score<old.score
-          burst(pt.x,pt.y,damage?'#ff7494':yellow,damage?19:9)
-          animations[a.id]=1
-          if(!s.players[a.id].bot) {
+          burst(pt.x,pt.y,damage?'#ff7494':yellow,mine?damage?13:7:4)
+          if(damage)B.paint.impact(a.id,a.out?.56:.34)
+          if(mine&&cue!=='hit') {
             cue=damage?'hit':m.id==='dig'?'coin':'power'
-            if(damage)shake=.44
           }
         }
         previousActors.set(a.id,{cue:a.cue?.t,cooldown:a.cooldown,score:a.score,out:a.out})
@@ -347,7 +372,7 @@
       }
     }
     ctx.restore()
-    if(s.phase==='play'&&m.t<12){
+    if(!B.reduced&&s.phase==='play'&&m.t<12){
       ctx.save();ctx.globalAlpha=1-m.t/12
       text('出 发 !',500,263-m.t*7,73+m.t*2,yellow);ctx.restore()
     }
@@ -356,28 +381,36 @@
       text(Math.ceil(s.left/20),500,293,117,yellow)
     }
   }
-  let last=0,mode=''
+  let last=0,mode='',lastCanvas
   B.draw=(canvas,s,time,focus=[])=>{
     B.paint.focus=focus
     const isMini=['count','play','intro'].includes(s.phase)
     const w=isMini?1000:1200,h=isMini?600:660
     const tag=isMini?s.mini.id:'board'
-    if(tag!==mode){positions.clear();previousActors.clear();particles.length=0;mode=tag}
+    if(tag!==mode||previousTick>s.tick||canvas!==lastCanvas){
+      positions.clear();previousActors.clear();holdUntil.clear()
+      for(const id in animations)delete animations[id]
+      particles.length=0;shake=0;mode=tag;lastCanvas=canvas;previousTick=-1
+    }
     const ratio=Math.min(1.65,window.devicePixelRatio||1)
     const width=Math.round(canvas.clientWidth*ratio)
     if(!width)return
     if(canvas.width!==width){canvas.width=width;canvas.height=Math.round(width*h/w)}
     ctx=canvas.getContext('2d')
-    clock=time*.001;frame=Math.min(.05,clock-last);last=clock
+    teams=s.rules.teams
+    const now=time*.001
+    frame=Math.max(0,Math.min(.05,now-last));last=now
+    clock=B.reduced?0:now
+    if(B.reduced){particles.length=0;shake=0;holdUntil.clear()}
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
     ctx.clearRect(0,0,w,h)
     ctx.lineJoin=ctx.lineCap='round'
-    if(shake>0){
-      ctx.translate(Math.sin(clock*180)*shake*9,Math.cos(clock*124)*shake*7)
-      shake-=frame*3
+    if(shake>0&&!B.reduced){
+      ctx.translate(Math.sin(clock*156)*shake*7,Math.cos(clock*118)*shake*5)
+      shake-=frame*4.8
     }
-    if(previousTick!==s.tick)changedAt=clock
-    fraction=['walk','play'].includes(s.phase)?Math.min(1,(clock-changedAt)*20):0
+    if(previousTick!==s.tick)changedAt=now
+    fraction=['walk','play'].includes(s.phase)?Math.min(1,(now-changedAt)*20):0
     if(isMini)mini(s)
     else board(s)
     previousTick=s.tick
@@ -385,8 +418,7 @@
   }
   B.effect=(id,sound)=>{
     const p=positions.get(id)
-    if(p) {animations[id]=1;burst(p.x,p.y,sound==='hit'?'#ff735d':yellow)}
-    if(sound==='hit')shake=1
+    if(p&&sound!=='hit') {animations[id]=1;burst(p.x,p.y,yellow,8)}
     if(sound==='win')for(let i=0;i<7;i++)burst(130+i*120,180,B.colors[i],24)
   }
 })()
