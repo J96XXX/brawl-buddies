@@ -11,13 +11,27 @@
     <header><h2>${title}</h2>${btn('close',icon('close'),'round')}</header>${content}</section></div>`
   B.outfit=(p)=>`<div class="outfit">
     <div class="model">${B.art.svg('-320 -270 665 590',B.art.hero(p))}</div>
-    <div class="custom"><input id="name" maxlength="10" value="${esc(p.name)}" aria-label="玩家昵称" placeholder="你的昵称">
+    <div class="custom"><input id="name" maxlength="20" value="${esc(p.name)}" aria-label="玩家昵称" placeholder="昵称 · 最多 10 字">
     <div class="heroes">${B.names.map((n,i)=>pick('hero:'+i,avatar(B.profile(null,i))+n,p.hero===i)).join('')}</div>
     <div class="palette">${colors.map((c,i)=>btn('color:'+i,`<i style="background:${c}" aria-label="配色 ${i+1}">${i===p.color?'✓':''}</i>`,'swatch')).join('')}</div>
     <div class="options">${['原装','风镜','皇冠','耳机'].map((n,i)=>pick('hat:'+i,n,p.hat===i)).join('')}</div>
     ${btn('saveLook','保存造型','cta gold')}</div></div>`
+  const original=colors.slice(),teams=B.teamColors.slice()
+  const contrast=['#ffa900','#65cfff','#ff9fd5','#fff073','#b8a5ff','#70efcf','#ff8056','#fff9e9']
+  const marks=['●','▲','◆','■','✚','☾','✿','★']
+  B.mark=id=>B.contrast?marks[id]||'':''
+  const team=id=>B.mark(id)+B.teamNames[id]
+  B.palette=on=>{
+    B.contrast=on
+    colors.splice(0,8,...(on?contrast:original))
+    B.teamColors.splice(0,4,...(on?contrast.slice(0,4):teams))
+  }
+  const display={contrast:'色盲友好配色与图标',reduced:'减少动效',large:'大号文字'}
+  B.displayLabel=k=>display[k]+'　'+(B[k]?'开启':'关闭')
   B.settings=(url,inGame)=>`<div class="stack">
     ${btn('music','背景音乐　'+(B.sound.music?'开启':'关闭'))}
+    ${Object.keys(display).map(k=>`<button class="chip" id="${k}" data-do="display:${k}" aria-pressed="${B[k]}">${B.displayLabel(k)}</button>`).join('')}
+    <small>显示设置仅保存在本机。减少动效也会跟随系统设置。</small>
     ${!inGame?'<label>联机中继地址<input id="url" type="url" value="'+esc(url)+'" placeholder="wss://…workers.dev"></label>'+btn('saveSettings','保存设置','cta gold'):btn('confirmExit','离开对局','cta pink')}
     </div>`
   B.connectUI=(url,create,resume)=>`<div class="stack">
@@ -58,7 +72,7 @@
       const m=room?.members.find(q=>q.id===id)
       const p=online?m?.profile:id<humans?profiles[id]:null
       const editable=online?id===me:!!p
-      return btn('edit:'+id,avatar(p||B.profile(null,id))+`<span>${teams?'<b style="color:'+B.teamColors[id%teams]+'">'+B.teamNames[id%teams]+' </b>':''}P${id+1} · ${esc(p?.name??B.names[id])}</span><small>${online?(m?(m.online?(id===room.host?'房主':'已入座'):'离线代打'):'待加入 · AI'):p?B.keyNames[id]:'AI 补位'}</small>`,'member'+(editable?' mine':''),!editable)
+      return btn('edit:'+id,avatar(p||B.profile(null,id))+`<span>${teams?'<b style="color:'+B.teamColors[id%teams]+'">'+team(id%teams)+' </b>':''}${teams?'':B.mark(id)}P${id+1} · ${esc(p?.name??B.names[id])}</span><small>${online?(m?(m.online?(id===room.host?'房主':'已入座'):'离线代打'):'待加入 · AI'):p?B.keyNames[id]:'AI 补位'}</small>`,'member'+(editable?' mine':''),!editable)
     }).join('')
     return `<section class="page"><header class="pageTitle">${btn('exit',icon('back'),'round')}<h2>${name}</h2>
       ${online?btn('copy','房间码 '+room.code+' '+icon('link'),'chip code'):''}</header>
@@ -89,18 +103,18 @@
         </section>
       </div></section>`
   }
-  B.chat=room=>room?.chat.slice(-4).map(o=>`<p><b>${esc(o.name)}</b>　${esc(o.text)}</p>`).join('')||'<p class="sub">还没有消息</p>'
+  B.chat=room=>room?.chat.slice(-4).map(o=>`<p><b>${Number.isInteger(o.id)?'P'+(o.id+1)+' · ':''}${esc(o.name)}</b>　${esc(o.text)}</p>`).join('')||'<p class="sub">还没有消息</p>'
   B.chatBox=(room,me)=>`<div class="stack"><div id="messages">${B.chat(room)}</div>
-    ${me===-1?'观战中':`<input id="chat" maxlength="80" placeholder="说点什么…"><div class="options">${B.wire.emotes.map((e,i)=>btn('emoji:'+i,e,'plain')).join('')}</div>${btn('send','发送','cta blue')}`}</div>`
-  B.teamStrip=s=>B.standings(s).map(t=>`<span style="--team:${B.teamColors[t.id]}">${B.teamNames[t.id]}
+    ${me===-1?'观战中':`<input id="chat" maxlength="160" aria-label="聊天内容" placeholder="最多 80 字"><small>6 秒最多 4 条，含表情，请勿重复发送。</small><div class="options">${B.wire.emotes.map((e,i)=>btn('emoji:'+i,e,'plain')).join('')}</div>${btn('send','发送','cta blue')}`}</div>`
+  B.teamStrip=s=>B.standings(s).map(t=>`<span style="--team:${B.teamColors[t.id]}">${team(t.id)}
     ${s.rules.mode==='board'?' ⚿ '+t.keys+' ★ '+t.cups+(t.goal?'/'+t.goal:''):''} · ${t.points}分</span>`).join('')
   B.badges=s=>{
     const mini=['intro','count','play'].includes(s.phase)
     return s.players.map(p=>{
       const a=mini?s.mini.actors.find(a=>a.id===p.id):null
-      const val=mini?(a?(a.out?'出局':Math.round(a.score)+' 分'):'观战'):`<i>♥ ${p.hp}</i>　<b>⚿ ${p.keys}</b>　★ ${p.cups}`
+      const val=mini?(a?(a.out?'出局':Math.round(a.score)+' 分'):'观战'):`<i>♥${p.hp}</i> <b>⚿${p.keys}</b> <span>★${p.cups}</span>`
       return `<div style="--p:${colors[p.color]}" class="badge ${!mini&&B.active(s)===p?'current':''}">${avatar(p)}
-        <section><strong>P${p.id+1} ${s.rules.teams?'<b style="color:'+B.teamColors[p.team]+'">'+B.teamNames[p.team]+'</b> ':''}${esc(p.name)}</strong><small>${val}</small></section></div>`
+        <section><strong>${s.rules.teams?'':B.mark(p.id)}P${p.id+1} ${s.rules.teams?'<b style="color:'+B.teamColors[p.team]+'">'+team(p.team)+'</b> ':''}${esc(p.name)}</strong><small>${val}</small></section></div>`
     }).join('')
   }
   B.actions=(s,p,own)=>{
@@ -143,8 +157,8 @@
   function teamTable(s,end){
     if(!s.rules.teams||s.mini?.duel&&!end)return ''
     const rows=end?s.teamPodium:B.standings(s)
-    return `<div class="teamTable"><h3>${end?'团队冠军 · '+B.teamNames[rows[0].id]+'队':'团队总榜'}${rows[0].goal?' · 按人均排名':''}</h3>
-      ${rows.map((t,i)=>`<div style="--team:${B.teamColors[t.id]}"><b>${i+1} · ${B.teamNames[t.id]}</b><small>${t.ids.map(n=>'P'+(n+1)).join(' ')}</small>
+    return `<div class="teamTable"><h3>${end?'团队冠军 · '+team(rows[0].id)+'队':'团队总榜'}${rows[0].goal?' · 按人均排名':''}</h3>
+      ${rows.map((t,i)=>`<div style="--team:${B.teamColors[t.id]}"><b>${i+1} · ${team(t.id)}</b><small>${t.ids.map(n=>'P'+(n+1)).join(' ')}</small>
       <span>${s.rules.mode==='board'?t.cups+' 杯　'+t.keys+' 钥匙　':''}${t.points} 积分${t.goal?' · 人均 '+(t.points/t.ids.length).toFixed(1)+' 分':''}</span></div>`).join('')}</div>`
   }
   B.results=(s,host)=>{
@@ -154,7 +168,7 @@
     const rows=end?s.podium.map(id=>({id})):s.results
     const champ=s.players[spy?spy.mvp:end&&s.rules.teams?s.podium.find(id=>s.teamPodium[0].ids.includes(id)):rows[0].id]
     const board=s.rules.mode==='board'
-    return `<div class="finish">${end?confetti():''}<section class="panel pop result"><h2>${icon('cup')}${title}</h2>
+    return `<div class="finish">${end&&!B.reduced?confetti():''}<section class="panel pop result"><h2>${icon('cup')}${title}</h2>
       ${spy?B.faction(s):teamTable(s,end)}${end?B.replay(s):''}<div class="summary"><div class="winner">${end?B.victory(champ):B.art.svg('-320 -270 665 590',B.art.hero(champ))}
       <h3>${!end&&duel&&!rows[0].cup?'平局 · 不加杯':esc(champ.name)+(spy?' · 胜方之星':s.rules.teams?(end?' · 冠军队代表':' · 个人第一'):'　冠军')}</h3>
       ${end?s.awards.map(a=>`<p>${a.name} · ${a.ids.map(i=>'P'+(i+1)).join(' / ')} ${spy?' · '+a.value+a.unit:board?' +1 杯':''}</p>`).join(''):''}
