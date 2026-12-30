@@ -2,6 +2,7 @@
   const B=globalThis.BB
   let ctx, master, playing=0, music=0, last=0, beats=0
   let scene=''
+  const recent=new Map()
   const tracks={
     home:[.205,220,[0,7,12,null,16,14,7,12,5,12,17,null,21,17,12,14,9,16,21,null,19,16,12,7,7,14,19,null,23,19,14,11]],
     port:[.186,196,[0,4,9,12,7,null,14,11,5,9,12,17,14,9,7,null]],
@@ -39,8 +40,13 @@
       if(ctx.state==='suspended') ctx.resume().catch(()=>{})
     },
     play(name){
+      if(!ctx||!this.on)return
+      const t=ctx.currentTime
+      if(t-(recent.get(name)??-1)<.065)return
+      recent.set(name,t)
+      if(name==='hit'||name==='ko'||name==='explode')tone(name==='hit'?86:58,.18,0,.24,'sine')
       const seq=effects[name]||effects.ding
-      seq.forEach((f,i)=>tone(f,name==='win'?.34:.16,i*(name==='win'?.091:.05),.18,['hit','explode','smash','burst','fire'].includes(name)?'sawtooth':'triangle'))
+      seq.forEach((f,i)=>tone(f,name==='win'?.34:name==='tap'?.055:.14,i*(name==='win'?.091:.044),name==='tap'?.075:.145,['hit','explode','smash','burst','fire'].includes(name)?'sawtooth':'triangle'))
     },
     update(s){
       if(!ctx || !this.on) return
