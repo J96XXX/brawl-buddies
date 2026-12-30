@@ -33,7 +33,7 @@
       scores.forEach((v,i)=>points[i][1]=68-49*(v-min)/(max-min||1))
     }
     return `<div class="trace"><svg viewBox="0 0 226 90"><polyline fill="none" stroke="#57efd5" stroke-width="4" points="${points.join(' ')}"/>
-      <circle r="6" fill="#ffda56"><animateMotion dur="2s" fill="freeze" calcMode="linear" values="${points.join(';')}"/></circle></svg>
+      ${B.reduced?`<circle r="6" fill="#ffda56" cx="${points.at(-1)[0]}" cy="${points.at(-1)[1]}"/>`:`<circle r="6" fill="#ffda56"><animateMotion dur="2s" fill="freeze" calcMode="linear" values="${points.join(';')}"/></circle>`}</svg>
       <small>${trail?'位置轨迹':'得分变化'} · ${path[0][2]} → ${path.at(-1)[2]}</small></div>`
   }
   B.reelCard=(s,index)=>{
@@ -43,5 +43,5 @@
   }
   B.replay=s=>!s.reel?.length?'':`<div class="reel">
     ${btn('clip:-1','‹','round')}<div id="clip">${B.reelCard(s,0)}</div>${btn('clip:1','›','round')}
-    ${btn('replay','暂停','plain')}</div>`
+    ${btn('replay',B.reduced?'播放':'暂停','plain')}</div>`
 })()
