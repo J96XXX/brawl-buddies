@@ -1,7 +1,14 @@
 (() => {
   'use strict'
   const B=globalThis.BB
-  const map=s=>B.maps[s.rules.map]
+  const map=s=>B.mapFor(s)
+  // Keep the wire phase "walk". A throw owns its first interval exclusively.
+  B.throwTime=26
+  B.strideTime=7
+  B.rolling=s=>s.phase==='walk'&&s.rolledAt!=null&&s.since===s.rolledAt
+  B.throwProgress=(s,fraction=0)=>B.rolling(s)?
+    B.clamp((s.tick-s.since+fraction)/(s.tick-s.since+s.left),0,1):1
+  B.revealed=s=>B.throwProgress(s)>=.68
   B.active=s=>s.players[s.order[s.cursor]]
   function refill(s,key) {
     const list=map(s)[key].filter(i=>i!==s[key]&&i!==s.chest&&i!==s.supply&&i!==s.flash)
@@ -37,6 +44,7 @@
     p.sleep=p.used=false
     p.locked=p.ink>0
     s.steps=s.die=0
+    delete s.rolledAt;delete s.pendingStep
     if(!p.hp){
       p.hp=30;p.pos=map(s).start
       B.note(s,p.name+' 满血返航','revive',p.id)
@@ -47,7 +55,7 @@
     B.phase(s,p.hp?'turn':'pause',p.hp?400:15)
   }
   B.cross=(s,p,claim=true)=>{
-    const tile=map(s).tiles[p.pos]
+    const tile=map(s).tiles[p.pos],before=s.serial
     if(s.drops[p.pos]){
       p.keys+=s.drops[p.pos];delete s.drops[p.pos]
       B.note(s,p.name+' 捡起散落钥匙','coin',p.id)
@@ -69,7 +77,10 @@
     }
     B.crossEvent(s,p)
     mist(s,p)
-    if(!p.hp||!claim) return
+    if(!p.hp||!claim){
+      if(s.serial>before)B.report(s,p,B.tileLabel[tile.type],s.log.at(-1).msg,'cross')
+      return
+    }
     if(tile.type==='jet'){
       const e=map(s).event
       if(s.wind) s.steps+=e.advance
@@ -91,12 +102,18 @@
         }
       }
     }
+    if(s.serial>before){
+      const notes=s.log.filter(e=>e.n>before)
+      B.report(s,p,B.tileLabel[tile.type],notes.map(e=>e.msg).join(' · '),'cross')
+    }
   }
   function land(s,p) {
-    switch(map(s).tiles[p.pos].type){
+    const before=s.serial,type=map(s).tiles[p.pos].type
+    switch(type){
       case 'hurt':B.hit(s,p,8);break
       case 'heal':
-        p.hp=Math.min(30,p.hp+10); B.note(s,'维修站 +10 体力','heal',p.id);break
+        B.note(s,p.hp===30?'体力已满':'维修站 +'+Math.min(10,30-p.hp)+' 体力','heal',p.id)
+        p.hp=Math.min(30,p.hp+10);break
       case 'keys':p.keys+=5; B.note(s,'补给 +5 钥匙','coin',p.id);break
       case 'item':{
         const key=B.pick(s,B.normal)
@@ -111,13 +128,23 @@
         s.wind=!s.wind
         B.note(s,'汽阀换挡 · '+(s.wind?'涡轮加速':'涡轮产钥匙'),'power',p.id);break
     }
-    B.phase(s,'pause',18)
+    const msg=s.serial>before?s.log.at(-1).msg:'安全停靠'
+    B.report(s,p,B.tileLabel[type],msg,'tile')
+    B.phase(s,'pause',21)
+  }
+  function arrive(s,p){
+    delete s.pendingStep
+    B.cross(s,p)
+    if(!p.hp) B.phase(s,'pause',21)
   }
   function advance(s,p,dest) {
+    const from={pos:p.pos}
     p.pos=dest;s.steps--
-    B.phase(s,'walk',6)
-    B.cross(s,p)
-    if(!p.hp) B.phase(s,'pause',18)
+    B.phase(s,'walk',B.strideTime)
+    B.visual(s,'step',from,p)
+    // Moves issued without a roll (legacy saves / direct board effects) resolve immediately.
+    if(s.rolledAt==null)arrive(s,p)
+    else s.pendingStep=true
   }
   B.command=(s,id,c)=>{
     if(!c||!Number.isInteger(id)||!s.players[id]||s.phase==='end') return false
@@ -138,7 +165,7 @@
         s.rolledAt=s.tick
         s.steps=s.die=1+Math.floor(B.rand(s)*8)
         B.note(s,p.name+' 掷出 '+s.die+' 点','roll',id)
-        B.phase(s,'walk',15)
+        B.phase(s,'walk',B.throwTime)
         return true
       }
     }
@@ -147,7 +174,8 @@
     }
     if(c.type==='claim' && s.phase==='claim' && ['hp','keys'].includes(c.drain)){
       s.lands[map(s).tiles[p.pos].group]={drain:c.drain,owner:id}
-      B.phase(s,'walk',6);return true
+      B.report(s,p,'占领成功',c.drain==='keys'?'过路收取 4 钥匙':'过路吸取 4 体力','cross')
+      B.phase(s,'walk',7);return true
     }
     return false
   }
@@ -176,6 +204,10 @@
       case 'remote': B.steerMine(s,p);break
       case 'walk':
         if(s.left) break
+        if(s.pendingStep){
+          arrive(s,p)
+          if(s.phase!=='walk')break
+        }
         if(!s.steps) land(s,p)
         else {
           const next=map(s).tiles[p.pos].next

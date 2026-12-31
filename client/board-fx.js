@@ -2,7 +2,7 @@
   const B=globalThis.BB,D=B.paint
   const {circle,box,text,line,burst,ink,yellow,aqua}=D
   const live=[]
-  let seen=0,lastTick=-1,zoom=1,focusX=600,focusY=330,roll=-1
+  let seen=0,lastTick=-1,roll=-1,contact=-1
   // Draw behind the islands. Keep high-contrast detail along the outside edge.
   const palettes={
     jet:['#191659','#4d359b','#1264a0','#78edff','#406bcb'],
@@ -97,14 +97,13 @@
     }
     return [edge,road]
   }
-  function prepare(s,dt){
-    const p=B.active(s),map=B.maps[s.rules.map]
-    if(lastTick>s.tick){seen=0;roll=-1;live.length=0;zoom=1;focusX=600;focusY=330}
+  function prepare(s,reset){
+    if(lastTick>s.tick||reset){seen=0;roll=contact=-1;live.length=0}
     lastTick=s.tick
     for(const e of s.cues||[]){
       if(e.n<=seen)continue
       seen=e.n
-      if(s.tick-e.tick>21)continue
+      if(s.tick-e.tick>21||e.kind==='step'||e.kind==='report')continue
       const colors={revive:'#7bfdb3',ko:'#ff6583',burst:'#f7b73c',explode:'#ff7b2e',nova:aqua,smash:'#ff719b'}
       const tint=colors[e.kind]||'#fc9994'
       if(!B.reduced)live.push({...e,tint,start:D.clock})
@@ -112,19 +111,11 @@
       if(e.kind==='ko'||e.kind==='hit')D.impact(e.id,e.kind==='ko'?.78:.39)
       if(!['hit','chest','sonar'].includes(e.kind))B.sound.play(e.kind)
     }
-    const walking=s.phase==='walk'&&s.left<=6
-    const target=map.tiles[p.pos]
-    const factor=1-Math.exp(-dt*7)
-    focusX+=(target.x-focusX)*factor;focusY+=(target.y-focusY)*factor
-    zoom+=((walking?1.13:s.phase==='route'?1.04:1)-zoom)*factor
-    if(B.reduced){zoom=1;live.length=0}
-    const c=D.ctx
-    c.save()
-    c.translate(-(zoom-1)*focusX,-(zoom-1)*focusY)
-    c.scale(zoom,zoom)
+    // The entire circuit stays in frame, even while the actor is jumping.
+    if(B.reduced)live.length=0
   }
   function props(s){
-    const c=D.ctx,e=B.maps[s.rules.map].event,t=D.clock
+    const c=D.ctx,e=B.mapFor(s).event,t=D.clock
     if(e.type==='sonar'){
       c.save();c.translate(600,330)
       for(let i=0;i<5;i++){
@@ -186,7 +177,7 @@
     }
   }
   function environment(s){
-    const map=B.maps[s.rules.map],t=D.clock
+    const map=B.mapFor(s),t=D.clock
     if(s.patrol){
       const {x,y}=map.tiles[s.patrol.pos],c=D.ctx
       let pos=s.patrol.pos
@@ -268,6 +259,14 @@
         circle(x+Math.cos(a)*r,y+Math.sin(a)*r,54*(1-t)+3,i%2?'#ff5932':'#ffcc31')
       }
       circle(x,y,155*Math.min(1,t*2),null,'#fff7a2',12*(1-t)+1)
+    }else if(['pull','swap','boost','wish','ink','cloud','beast','ward','heal','rover'].includes(e.kind)){
+      const tint=['heal','ward','wish'].includes(e.kind)?'#59ffce':'#e6a5ff'
+      const k=Math.min(1,t*2)
+      const u=e.x+(x-e.x)*k,v=e.y-20+(y-e.y+20)*k-90*4*k*(1-k)
+      line(e.x,e.y-16,u,v,10*(1-t)+1,tint)
+      circle(u,v,22*(1-t)+5,'#fff',tint,6)
+      for(let j=0;j<2;j++)circle(x,y-25*j*t,12+68*t,null,tint,6-4*t,8+38*t)
+      if(e.kind==='heal')text('+',x,y-80*t,55,'#5eff9f')
     }else if(e.kind==='ko'){
       c.translate(x,y-130*t)
       c.rotate(t*4)
@@ -281,32 +280,69 @@
     }
     c.restore()
   }
+  // Two short rebounds after the first ballistic arc. Freeze the face before walking.
+  B.throwPose=(t,still=false)=>{
+    const u=Math.min(1,t/.68),r=still?0:1-u
+    const bounce=(a,b,h)=>t<a||t>b?0:h*4*(t-a)*(b-t)/(b-a)**2
+    const lift=still?0:bounce(0,.42,172)+bounce(.42,.59,52)+bounce(.59,.68,15)
+    return {x:600-212*r*r,y:344-lift+75*r*r,spin:r*(r+1)*Math.PI,settled:t>=.68}
+  }
+  // Reserve space for both cup markers, including the full arc and the result tag.
+  B.throwCenter=(s,x)=>{
+    const tiles=B.mapFor(s).tiles
+    const safe=u=>Math.abs(tiles[s.chest].x-u)>=175&&
+      (s.flash==null||Math.abs(tiles[s.flash].x-u)>=175)
+    const center=safe(600)?600:safe(220)?220:980
+    const distance=Math.min(center-132,600-x)
+    const clearance=Math.min(Math.abs(tiles[s.chest].x-center),
+      s.flash==null?Infinity:Math.abs(tiles[s.flash].x-center))
+    return center-Math.min(distance,clearance-164)
+  }
+  function die(s){
+    if(!B.rolling(s))return
+    const c=D.ctx,t=B.throwProgress(s,D.fraction)
+    const {x:trajectory,y,spin,settled}=B.throwPose(t,B.reduced)
+    const x=B.throwCenter(s,trajectory)
+    if(t>=.42&&contact!==s.since){
+      contact=s.since;B.sound.play('bounce');burst(x,414,'#fff7be',10)
+    }
+    if(settled&&roll!==s.since){
+      roll=s.since;burst(x,375,yellow,23);B.sound.play('land')
+      if(D.focus.includes(B.active(s).id))D.shake(.31)
+    }
+    circle(x,422,94,'#070f3655',null,0,20)
+    c.save();c.translate(x,y)
+    c.rotate(spin*.4)
+    // Project the three facing sides onto the canvas; the display cycles 1–8.
+    const ax=spin*1.3-.16,ay=spin*1.76-.21
+    const sx=Math.sin(ax),cx=Math.cos(ax),sy=Math.sin(ay),cy=Math.cos(ay)
+    const axes=[[cy,sx*sy,-cx*sy],[0,cx,sx],[sy,-sx*cy,cx*cy]]
+    const size=settled&&!B.reduced?1+.065*Math.sin(32*(t-.68))*Math.exp(-9*(t-.68)):1
+    c.scale(size,size)
+    for(let j=0;j<3;j++){
+      const n=axes[j],u=axes[(j+1)%3],v=axes[(j+2)%3],d=Math.sign(n[2])
+      if(Math.abs(n[2])<.005)continue
+      c.save()
+      c.transform(u[0]*d,u[1]*d,v[0],v[1],n[0]*d*67,n[1]*d*67)
+      box(-69,-69,138,138,17,['#ffaa43','#ffdb70','#fff8e2'][j],ink,5)
+      box(-59,-59,118,118,12,null,'#ffffffbf',4)
+      const face=settled?s.die:B.reduced?'?':1+((Math.floor(t*22)+3*j)%8)
+      text(face,0,2,87,ink,null)
+      c.restore()
+    }
+    c.restore()
+    if(settled){
+      box(x-70,442,140,48,20,'#0b1737',yellow,3)
+      text(s.die+' 步',x,466,31,yellow,null)
+    }
+  }
   function finish(s){
     for(let i=live.length-1;i>=0;i--){
       const e=live[i],t=(D.clock-e.start)/(e.kind==='ko'||e.kind==='revive'?1:.62)
       if(t>=1)live.splice(i,1)
       else effect(e,t)
     }
-    const c=D.ctx
-    c.restore()
-    if(s.phase!=='walk'||s.left>15||s.steps!==s.die||s.left<=0||s.tick-s.since>14)return
-    if(s.rolledAt!=null&&s.since!==s.rolledAt)return
-    const t=B.clamp((s.tick-s.since+D.fraction)/14,0,1)
-    const face=!B.reduced&&t<.6?1+(Math.floor(t*17)%8):s.die
-    const y=B.reduced?320:320-Math.sin(Math.min(1,t*1.6)*Math.PI)*103
-    if(t>=.6&&roll!==s.since){
-      roll=s.since;burst(600,337,yellow,24);B.sound.play('land');if(D.focus.includes(B.active(s).id))D.shake(.24)
-    }
-    circle(600,397,76+16*t,'#1b0b4566',null,0,22)
-    c.save();c.translate(600,y)
-    if(!B.reduced)c.rotate(Math.max(0,1-t/.6)*Math.PI*1.8)
-    const scale=B.reduced?1:.75+Math.min(.32,t)+Math.sin(Math.max(0,t-.57)*16)*.1
-    c.scale(scale,scale)
-    box(-69,-49,138,133,26,'#fa942d',ink,8)
-    box(-69,-67,138,135,26,'#fff8cf',ink,8)
-    box(-57,-55,114,110,19,null,'#ffd75b',5)
-    text(face,0,-6,79,ink,null)
-    c.restore()
+    die(s)
   }
   B.boardFX={prepare,islands,props,environment,finish}
 })()

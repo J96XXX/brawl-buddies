@@ -27,12 +27,17 @@
   }
   // Compact transient cues are separate from the rules and survive sparse snapshots.
   B.visual=(s,kind,source,target,x,y)=>{
-    const tile=B.maps[s.rules.map].tiles
+    const tile=B.mapFor(s).tiles
     const from=tile[source.pos],to=tile[target.pos]
     s.cues??=[]
     s.cues.push({kind,n:(s.cueId=(s.cueId||0)+1),tick:s.tick,id:target.id,
       x:from.x,y:from.y,tx:x??to.x,ty:y??to.y})
     if(s.cues.length>12)s.cues.shift()
+  }
+  // Public outcome only. Never include unused items, a wished-for game or private choices.
+  B.report=(s,p,title,detail,category)=>{
+    B.visual(s,'report',p,p)
+    Object.assign(s.cues.at(-1),{title,detail,category})
   }
   B.block = (s,p)=>{
     if(!p.shield&&!p.sleep) return false
@@ -58,7 +63,7 @@
     return n
   }
   B.reach=(s,p,spread=false)=>{
-    const tiles=B.maps[s.rules.map].tiles
+    const tiles=B.mapFor(s).tiles
     let layer=[p.pos]
     const result=new Map([[p.pos,0]])
     for(let n=1;n<=(spread?4:2);n++) {
@@ -78,14 +83,18 @@
   B.use=(s,p,index,target)=>{
     const item=p.bag[index]
     if(p.used || p.locked || !Number.isInteger(index) || !item || !B.options(s,p,item).includes(target)) return false
-    const q=s.players[target], tiles=B.maps[s.rules.map].tiles
+    const q=Number.isInteger(target)?s.players[target]:null, tiles=B.mapFor(s).tiles
     const area=B.reach(s,p,true)
     p.used=true
     p.shield=false
     p.bag.splice(index,1)
+    const before=s.players.map(a=>[a.hp,a.keys,a.bag.length]),from={pos:p.pos}
     B.note(s,p.name+' · '+B.items[item][0],'power',p.id)
     if(['smash','nova','comet'].includes(item))B.visual(s,item,p,q)
-    if(B.items[item][2]==='enemy' && B.block(s,q)) return true
+    if(B.items[item][2]==='enemy' && B.block(s,q)){
+      B.report(s,p,B.items[item][0],'P'+(q.id+1)+' 抵挡了攻击','item')
+      return true
+    }
     switch(item){
       case 'smash': case 'nova': B.hit(s,q,30,p.id);break
       case 'burst':
@@ -133,11 +142,26 @@
       case 'duel': B.beginMini(s,[p.id,q.id]);break
       case 'beast': s.beast={pos:p.pos,owner:p.id};break
     }
-    if(!p.hp) B.phase(s,'pause',16)
+    const changes=[]
+    for(const a of s.players){
+      const [hp,keys,n]=before[a.id]
+      const delta=(v,u)=>v?(v>0?'+':'−')+Math.abs(v)+u:''
+      const diff=[a.hp===0&&hp?'击倒':delta(a.hp-hp,'体力'),delta(a.keys-keys,'钥匙'),
+        item==='pull'&&a!==p&&n>a.bag.length?'失去道具':''].filter(Boolean)
+      if(diff.length)changes.push('P'+(a.id+1)+' '+diff.join(' '))
+    }
+    const result={ward:'获得一次防护',heal:'体力已满',ink:'封印 P'+(Number(target)+1)+' 四次行动',
+      swap:'与 P'+(Number(target)+1)+' 换位 · 行动结束',boost:'冲至 #'+p.pos,rover:'方向移动 · 动作引爆',
+      beast:'已召唤巡游星鲸',duel:'挑战 P'+(Number(target)+1),pull:'没有吸到资源',
+      wish:p.sleep?'休眠免伤':p.pos!==from.pos?'传送到 #'+p.pos:'愿望已生效'}
+    if(!['smash','nova','burst','comet'].includes(item))B.visual(s,item,from,item==='swap'?p:q||p)
+    if(item!=='duel')B.report(s,p,B.items[item][0],changes.slice(0,2).join(' · ')+
+      (changes.length>2?' 等 '+changes.length+' 人':'')||(result[item]||'攻击被抵挡'),'item')
+    if(!p.hp) B.phase(s,'pause',19)
     return true
   }
   B.steerMine=(s,p)=>{
-    const r=s.rover, tiles=B.maps[s.rules.map].tiles
+    const r=s.rover, tiles=B.mapFor(s).tiles
     let k=s.inputs[p.id]|s.taps[p.id]
     s.taps[p.id]=0
     if(p.bot){
@@ -151,7 +175,12 @@
     r.y=B.clamp(r.y+stride*dy,0,660)
     if((k&16)||!s.left){
       B.visual(s,'explode',p,p,r.x,r.y)
-      for(const a of s.players) if(B.distance(tiles[a.pos],r)<155) B.hit(s,a,14,p.id)
+      const hits=[]
+      for(const a of s.players)if(B.distance(tiles[a.pos],r)<155){
+        const damage=B.hit(s,a,14,p.id)
+        if(damage)hits.push('P'+(a.id+1)+(a.hp?' −'+damage:' 击倒'))
+      }
+      B.report(s,p,'星雷引爆',hits.length?hits.join(' · '):'无人受伤','item')
       s.rover=null
       B.phase(s,p.hp?'turn':'pause',p.hp?300:18)
     }

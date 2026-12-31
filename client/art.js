@@ -58,16 +58,15 @@
     const face=path(outline,c,11)+path('M-139 22Q-116 85 4 83Q127 88 141 -7Q150 79 75 99Q-1 119 -80 99Q-138 86 -139 22',shadow)+
       path('M-133 -21Q-110 -119 12 -117Q92 -114 119 -69Q-6 -136 -133 -21',light)+detail+
       path('M-103 69Q-90 38 -57 41Q-26 43 -6 27Q5 21 21 32Q38 42 62 39Q97 38 108 69Q94 105 14 107Q-76 111 -103 69',i===3?'#ccc6ef':cream)+
-      both(d=>g('translate(61 6)',(i===2&&d===1 || i===1&&d===-1 ?
-        path('M24 -17Q3 -15 -16 6Q2 3 21 12','none',12) :
-        oval(0,0,22,31,ink)+oval(-5,-11,8,10,'#fff')+oval(6,14,5,5,'#ac8afb'))+
-        oval(34,37,20,10,'#ff7681')+
-        path('M24 39l4 -6M35 40l4 -6','none',3,'#ffb1a7')+
-        (i===0?path('M-27 -49L0 -57','none',9):'')))+
+      both(d=>g('translate(59 3)',(
+        p.mood==='hurt'?path('M18 -11L-14 1L17 14','none',10):
+        p.mood==='joy'?path('M-19 4Q0 -29 19 4','none',11):
+        oval(0,1,16,24,ink)+oval(-5,-8,6,7,'#fff')+oval(5,11,6,4,'#8798ff'))+
+        path(p.mood==='focus'?'M-26 -21L20 -41':p.mood==='hurt'?'M-24 -42L15 -27':'M-15 -34Q4 -42 20 -35','none',8)))+
       (i===0||i===6?path('M-8 16Q0 10 9 16L1 24Z','#66304b',4):'')+
-      path('M-37 32Q-14 39 0 30Q18 38 38 29Q35 84 0 83Q-31 84 -37 32','#702045',7)+
-      path('M-23 65Q-2 45 24 65Q3 97 -23 65','#ff7893')+
-      (i!==2?path('M-29 36L-22 48L-15 37M17 36L25 47L31 34',white,2):'')+front+
+      (p.mood==='joy'?path('M-35 38Q0 47 35 38Q30 77 0 77Q-31 76 -35 38','#702045',7)+
+        path('M-21 62Q0 52 20 62Q2 82 -21 62','#ff7893'):
+        path(p.mood==='hurt'?'M-24 61Q0 40 24 61':p.mood==='focus'?'M-28 50L25 46':'M-30 42Q2 67 36 36','none',8))+front+
       g('translate(-110 -60) rotate(37)',oval(0,0,7,15,'#ffffffad'))+hat(p.hat)
     return back+face
   }
@@ -78,7 +77,7 @@
       path('M-28 23Q-30 2 -6 -11Q6 -17 23 -2Q42 15 25 32Q-15 51 -28 23','#ff9691',5)+oval(-8,6,7,4,'#ffc2b0')
   }
   function hero(p) {
-    const c=B.colors[p.color],suit='#5345be', trim='#51e1ff'
+    const c=B.colors[p.color],suit=['#243e70','#115067','#564987','#324488'][p.hero%4], trim=shade(c,25)
     const boot=g('rotate(-22)',path('M-42 -29L36 -44L53 24Q54 66 0 67Q-58 68 -60 32Q-62 6 -42 -29',suit,10)+
       path('M-54 32Q-26 64 49 20L50 37Q21 78 -42 58Z',trim,6)+path('M-57 22Q-56 -22 0 -5L4 22Q-45 40 -57 22',white,5))
     const scarf=path('M84 122Q164 79 235 95Q303 105 343 53L325 110L354 116Q306 179 200 148Q153 135 94 153Z','#fa3a5e',10)+
@@ -96,8 +95,14 @@
       g('translate(165 147) rotate(110) scale(.64)',paw(c))+
       path('M-65 121L-106 161Q-171 152 -193 66L-127 24Z',white,9)+
       g('translate(-170 74) rotate(-32)',oval(0,0,65,41,suit,9)+oval(0,-13,67,42,trim,7))+
-      head(p)+g('translate(-189 20) rotate(-21) scale(1.02)',paw(c))
+      path('M-80 207L-73 230L29 235L39 211Z',suit,6)+
+      path('M-19 211H26V232H-19Z',trim,5)+path('M-4 216H16V224H-4Z',ink)+
+      path('M-78 142L-49 185M67 142L46 176','none',9,suit)+
+      path('M-117 115L-100 130L-115 142L-138 126Z',trim,4)+
+      g('translate(0 11) scale(.82)',head(p))+g('translate(-178 28) rotate(-21) scale(.78)',paw(c))
   }
   B.art={ink,white,path,oval,g,svg,star,bolt,both,head,hero,shade}
-  B.avatar=(p,cls='avatar')=>svg('-177 -183 354 327',head(p),cls)
+  // Allow for tall ears, wide fins and the crown's stroke.
+  B.avatar=(p,cls='avatar')=>svg(p.hero===2?'-210 -272 420 394':
+    p.hero===4||p.hero===5?'-205 -224 410 367':'-182 -218 364 342',head(p),cls)
 })()

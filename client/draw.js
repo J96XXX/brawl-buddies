@@ -3,12 +3,13 @@
   const sprites=new Map(), positions=new Map(), particles=[], animations={}
   let ctx,clock,teams,frame=0,shake=0,previousTick=-1,changedAt=0,fraction=0
   const previousActors=new Map(),holdUntil=new Map()
-  function sprite(p) {
-    const key=[p.hero,B.colors[p.color],p.hat].join()
+  function sprite(p,mood) {
+    const key=[p.hero,B.colors[p.color],p.hat,mood].join()
     if(!sprites.has(key)){
       const image=new Image()
-      const svg=B.art.svg('-180 -270 360 400',B.art.head(p)).replace('<svg ','<svg width="252" height="280" ')
+      const svg=B.art.svg('-205 -275 410 410',B.art.head({...p,mood})).replace('<svg ','<svg width="280" height="280" ')
       image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+      if(sprites.size>=72)sprites.delete(sprites.keys().next().value)
       sprites.set(key,image)
     }
     return sprites.get(key)
@@ -55,29 +56,49 @@
     last.x+=(x-last.x)*a;last.y+=(y-last.y)*a
     return last
   }
-  function actor(p,x,y,size,active=false,stun=false) {
-    const a=point(p.id,x,y),im=sprite(p),c=B.colors[p.color]
+  function actor(p,x,y,size,active=false,stun=false,hop=null) {
+    const a=point(p.id,x,y,!!hop),c=B.colors[p.color]
+    const mood=stun||p.hp<=8||holdUntil.get(p.id)>clock?'hurt':active?'focus':p.cups?'joy':'calm'
+    const im=sprite(p,mood)
     const bob=Math.sin(clock*5+p.id)*.05
     const bounce=animations[p.id]||0
     if(mode==='board'&&a.speed>.7&&Math.random()<.22)burst(a.x,a.y+10,'#f5ffe7ae',1)
     animations[p.id]=Math.max(0,bounce-frame*3)
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(size/60,size/60)
     circle(0,17,27,'#1209428a',null,0,9)
-    if(active||B.paint.focus.includes(p.id)){
+    const local=B.paint.focus.includes(p.id)
+    if(active||local){
       circle(0,15,34,'#fff34f44',ink,7,12)
       circle(0,15,34,null,active?yellow:aqua,4,12)
-      for(const side of [-1,1])line(side*30,14,side*39,14,5,'white')
+      if(local)for(const side of [-1,1]){
+        const x=side*(43+Math.sin(clock*6)*2)
+        ctx.save();ctx.translate(x,12);ctx.rotate(Math.PI/4)
+        box(-7,-7,14,14,3,aqua,ink,3)
+        box(-4,-4,6,6,2,'white')
+        ctx.restore()
+      }
     }
-    ctx.translate(0,-Math.abs(Math.sin(clock*12))*7*a.speed)
+    ctx.translate(0,hop?-hop.lift:-Math.abs(Math.sin(clock*12))*7*a.speed)
     if(!B.reduced)ctx.rotate(.05*Math.sin(clock*4+p.id)+Math.sin(clock*37)*.28*bounce)
     if(stun&&(B.reduced||Math.floor(clock*8)%2))ctx.globalAlpha=B.reduced?.74:.54
-    circle(-10,13+Math.sin(clock*21)*4*a.speed,8,c,ink,3,7)
-    circle(10,13-Math.sin(clock*21)*4*a.speed,8,c,ink,3,7)
-    circle(0,3,18,c,ink,3,12)
-    circle(0,4,8,'#fff8ee')
-    ctx.translate(0,bob*32)
-    if(im.complete&&im.naturalWidth)ctx.drawImage(im,-36,-64,72,80)
-    else circle(0,-14,22,c,ink)
+    const stride=hop?hop.lift*.16:Math.sin(clock*21)*4*a.speed
+    const jacket=['#25487c','#185865','#623f87','#384f98'][p.hero%4]
+    for(const d of [-1,1]){
+      box(d*9-7,6+d*stride,14,14,5,jacket,ink,2)
+      line(d*9-5,17+d*stride,d*9+5,17+d*stride,3,c)
+      line(d*13,-8,d*20,3-d*stride,11,ink)
+      line(d*13,-8,d*20,3-d*stride,8,jacket)
+      circle(d*20,4-d*stride,6,c,ink,2,7)
+    }
+    box(-16,-16,32,28,8,jacket,ink,2.7)
+    line(0,-6,0,7,2,'#c1e0ff')
+    line(-12,7,12,7,5,ink)
+    box(-4,5,8,5,1,'#ffc459')
+    line(-13,-8,11,-10,6,c)
+    line(-9,-1,-6,1,3,'white')
+    ctx.translate(0,bob*25)
+    if(im.complete&&im.naturalWidth)ctx.drawImage(im,-31,-67,62,62)
+    else circle(0,-28,19,c,ink)
     if(p.shield||p.sleep)circle(0,-9,44,'#adefff50',aqua,3)
     ctx.restore()
   }
@@ -97,94 +118,188 @@
       circle(p.x,p.y,p.t*9,p.color)
     }
   }
-  const icons={tune:'◎',mail:'✉',chill:'❄',keys:'⚿',item:'?',land:'⚑',hurt:'ϟ',heal:'+',empty:'·',start:'★',valve:'⚙',jet:'»'}
-  const fills={tune:'#4cfcdc',mail:'#ffad5c',chill:'#9affff',keys:'#ffd34c',item:'#ba87ff',land:'#4dd9ee',hurt:'#ff566d',heal:'#63efab',empty:'#8fa9e8',start:'#fff0b8',valve:'#ff98be',jet:'#5ca7ff'}
-  function dock(s,a,i) {
-    const {x,y,type,group}=a
-    const owner=s.lands[group]?.owner
-    const c=owner!=null?B.colors[s.players[owner].color]:fills[type]
-    const near=s.phase==='route'&&B.maps[s.rules.map].tiles[B.active(s).pos].next.includes(i)
-    const r=near?43+Math.sin(clock*8)*3:40
-    circle(x,y+10,r,B.art.shade(c,-87),ink,5,r*.77)
-    circle(x,y,r,c,near?'#fff':ink,near?7:4,r*.77)
-    circle(x,y-2,r-6,null,'#ffffff90',3,r*.65)
-    if(type==='keys'){
-      circle(x-9,y-3,9,null,ink,6)
-      line(x+1,y-1,x+19,y+5,6,ink);line(x+13,y+5,x+11,y+11,5,ink)
-    }else text(owner!=null?'P'+(owner+1):icons[type],x,y-1,owner!=null?22:32,ink,null)
-    if(s.drops[i]) text('+'+s.drops[i],x+22,y+31,17,yellow)
-    if(s.clouds.some(a=>a.pos===i))circle(x,y,44,'#b5ec3688','#ceff3c',3,33)
-    if(near)text('#'+i,x,y+38,20)
-  }
-  function prize(a,chest){
-    const x=a.x,y=a.y-31+5*Math.sin(clock*4)
-    circle(x,y,42,chest?'#ffbd3f55':'#f78dff55')
-    if(chest){
-      box(x-31,y-25,62,46,10,'#ee7429',ink,5)
-      box(x-31,y-25,62,24,8,yellow,ink,4)
-      box(x-24,y-21,48,7,3,'#fff399')
-      box(x-8,y-7,16,16,4,'#fff8c9',ink,3)
-      text('40',x,y+30,21,yellow)
-    }else{
-      box(x-22,y-23,44,43,9,'#fe61a5',ink,5)
-      text('★',x,y-2,30,yellow)
+  const fills={tune:'#42edcf',mail:'#ffad5c',chill:'#a3f9ff',keys:'#ffcd53',item:'#c59bff',land:'#65def4',hurt:'#ff637c',heal:'#57e5a5',empty:'#92a8d7',start:'#fff0b8',valve:'#ff91bf',jet:'#64aaff'}
+  // All tile icons are paths, including on devices with no symbol fonts.
+  function symbol(type,x,y){
+    ctx.save();ctx.translate(x,y)
+    const l=(u,v,a,b,w=5)=>line(u,v,a,b,w,ink)
+    switch(type){
+      case 'keys':circle(-8,-4,9,null,ink,5);l(0,0,16,9);l(11,7,9,11);break
+      case 'jet':for(const u of [-12,0]){l(u,-9,u+9,0);l(u+9,0,u,9)}break
+      case 'tune':circle(0,0,14,null,ink,4);circle(0,0,6,ink);break
+      case 'mail':box(-16,-11,32,22,3,null,ink,4);l(-15,-9,0,2,3);l(0,2,15,-9,3);break
+      case 'land':l(-9,13,-9,-13);box(-9,-13,23,15,3,ink);break
+      case 'heal':l(-12,0,12,0,9);l(0,-12,0,12,9);break
+      case 'chill':case 'valve':
+        for(let i=0;i<6;i++){l(0,-15,0,0,type==='chill'?4:7);ctx.rotate(Math.PI/3)}
+        if(type==='valve')circle(0,0,8,'#ff91bf',ink,5)
+        break
+      case 'hurt':
+        ctx.beginPath();ctx.moveTo(4,-15);ctx.lineTo(-12,3);ctx.lineTo(-2,3);ctx.lineTo(-5,15)
+        ctx.lineTo(12,-4);ctx.lineTo(2,-4);ctx.closePath();style(ink,ink,3);break
+      case 'item':text('?',0,0,33,ink,null);break
+      case 'start':l(-11,6,0,-6);l(0,-6,11,6);break
+      default:circle(0,0,5,ink)
     }
+    ctx.restore()
+  }
+  function dock(s,a,i) {
+    const {x,y,type,group}=a,owner=s.lands[group]?.owner
+    const c=owner!=null?B.colors[s.players[owner].color]:fills[type]
+    const near=s.phase==='route'&&B.mapFor(s).tiles[B.active(s).pos].next.includes(i)
+    const r=near?41+Math.sin(clock*8)*2:36
+    circle(x,y+9,r+2,'#0d173788',null,0,r*.79)
+    circle(x,y+6,r,B.art.shade(c,-75),ink,3,r*.77)
+    circle(x,y,r,c,near?'#fff':'#e8f4ffcc',near?6:2,r*.77)
+    circle(x,y-2,r-5,null,'#ffffff70',2,r*.62)
+    if(owner!=null)text('P'+(owner+1),x,y,23,ink,null)
+    else symbol(type,x,y)
+    if(s.drops[i]) text('+'+s.drops[i],x+23,y+31,19,yellow)
+    if(s.clouds.some(a=>a.pos===i))circle(x,y,42,'#b5ec3688','#ceff3c',3,33)
+  }
+  function prize(a,flash=false,busy=false){
+    const {x,y}=a,pulse=.5+.5*Math.sin(clock*5),accent=flash?aqua:'#ffdf64'
+    const top=Math.max(0,y-189)
+    const beam=ctx.createLinearGradient(x,top,x,y)
+    beam.addColorStop(0,accent+'00');beam.addColorStop(.68,accent+'99');beam.addColorStop(1,'#fffaccc4')
+    ctx.beginPath();ctx.moveTo(x-64,top);ctx.lineTo(x+64,top);ctx.lineTo(x+26,y);ctx.lineTo(x-26,y);style(beam)
+    circle(x,y,44+10*pulse,null,accent,5,35+7*pulse)
+    circle(x,y,43,null,'#fff6b9',3,32)
+    for(let i=0;i<6;i++){
+      const k=(i/6+clock*.61)%1
+      circle(x+(i%2?-1:1)*(35+k*11),y-7-k*(y-top),3.5*(1-k)+1,'#ffffe4')
+    }
+    const v=Math.max(44,y-(busy?85:48)-pulse*6)
+    ctx.save();ctx.translate(x,v)
+    circle(0,0,40,'#492859',accent,5)
+    for(const d of [-1,1])circle(18*d,-7,10,null,'#ffcb43',5,12)
+    box(-4,4,8,20,3,'#ffb322')
+    box(-15,19,30,6,3,'#ffe272')
+    ctx.beginPath();ctx.moveTo(-21,-20);ctx.lineTo(21,-20);ctx.quadraticCurveTo(17,42,-16,4)
+    ctx.closePath();style('#ffb01a')
+    ctx.beginPath();ctx.moveTo(-20,-20);ctx.lineTo(20,-20);ctx.bezierCurveTo(20,24,-20,24,-20,-20)
+    style('#ffce36')
+    line(-20,-19,20,-19,5,'#ffffcc');line(-12,-11,-9,-1,4,'#fff4ae')
+    box(-36,30,72,29,12,ink,accent,2)
+    text(flash?'限时':'40',0,45,23,accent,null)
+    ctx.restore()
+  }
+  function roads(map,edge,road){
+    const tiles=map.tiles
+    for(const [width,c] of [[42,'#101b3bbe'],[34,edge],[26,road]]){
+      for(const [i,t] of tiles.entries())for(const id of t.next){
+        const a=tiles[id],lane=i>=map.outer||id>=map.outer
+        line(t.x,t.y,a.x,a.y,lane?width*.65:width,lane?(width===34?'#6ce9ed':width===26?'#156784':c):c)
+      }
+    }
+  }
+  function chevron(a,b,lane,choice){
+    const theta=Math.atan2(b.y-a.y,b.x-a.x),t=.5+.043*Math.sin(clock*5)
+    const color=choice?(lane?aqua:yellow):lane?'#9ffaff':'white'
+    ctx.save();ctx.translate(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);ctx.rotate(theta)
+    for(const dx of choice?[-9,4]:[0]){
+      const size=lane?6:9
+      for(const k of [-1,1])line(dx-4,k*size,dx+4,0,choice?7:5,color)
+    }
+    ctx.restore()
+  }
+  // Interpolate one legal edge per step. The shadow remains on the floor.
+  B.hopPose=(a,b,t,still=false)=>{
+    t=B.clamp(t,0,1)
+    return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,lift:still?0:46*4*t*(1-t)}
+  }
+  let jump=null,prior=null,background
+  function touchdown(j){
+    if(j.landed)return
+    j.landed=true
+    burst(j.tx,j.ty+14,'#bcfcff',7)
+    B.sound.play('step')
+  }
+  function hop(s,p,x,y){
+    const event=s.cues?.findLast(e=>e.kind==='step'&&e.id===p.id&&e.tick===s.since)
+    const moved=prior?.id===p.id&&prior.pos!==p.pos
+    if((event||(!s.rules.track&&moved))&&!B.rolling(s)&&(!jump||jump.tick!==s.since)){
+      // A sparse snapshot can begin another edge before the last contact frame.
+      if(jump&&jump.id===p.id&&s.tick-jump.tick<=2*B.strideTime)touchdown(jump)
+      const origin=moved?positions.get(p.id):null
+      jump={tick:s.since,id:p.id,x:origin?.x??event?.x??x,y:origin?.y??(event?event.y-18:y),
+        tx:x,ty:y,landed:false}
+    }
+    prior={id:p.id,pos:p.pos}
+    if(!jump||jump.id!==p.id)return null
+    const t=(s.tick-jump.tick+fraction)/(s.rules.track?5.5:4.8)
+    if(t>=1)touchdown(jump)
+    if(t>1.7){jump=null;return null}
+    if(t>=1)circle(x,y+16,29+32*(t-1),null,'#fff9b0',4,14+12*(t-1))
+    return B.hopPose(jump,{x,y},t,B.reduced)
+  }
+  function terrain(map){
+    const w=ctx.canvas?.width
+    // Rasterize the distant layer only once per map / resolution.
+    if(!w||typeof OffscreenCanvas==='undefined')return B.boardFX.islands(map)
+    if(background?.map!==map||background.width!==w){
+      const live=ctx,buffer=new OffscreenCanvas(w,ctx.canvas.height)
+      ctx=buffer.getContext('2d')
+      if(!ctx){ctx=live;return B.boardFX.islands(map)}
+      ctx.setTransform(w/1200,0,0,buffer.height/660,0,0)
+      ctx.lineCap=ctx.lineJoin='round'
+      const palette=B.boardFX.islands(map)
+      background={map,width:w,buffer,palette}
+      ctx=live
+    }
+    ctx.drawImage(background.buffer,0,0,1200,660)
+    return background.palette
   }
   function board(s){
-    const map=B.maps[s.rules.map],tiles=map.tiles
-    // Floating island rims beneath the track.
-    B.boardFX.prepare(s,frame)
-    const [edge,road]=B.boardFX.islands(map)
+    const map=B.mapFor(s),tiles=map.tiles,active=B.active(s),start=tiles[active.pos]
+    if(previousTick<0){jump=prior=null}
+    B.boardFX.prepare(s,previousTick<0)
+    const palette=terrain(map)
     B.boardFX.props(s)
-    for(const [weight,color] of [[39,ink],[30,edge],[19,road]]){
-      for(const t of tiles)for(const id of t.next){
-        const a=tiles[id]
-        line(t.x,t.y,a.x,a.y,weight,color)
-        if(weight===19){
-          ctx.save();ctx.translate((t.x+a.x)/2,(t.y+a.y)/2);ctx.rotate(Math.atan2(a.y-t.y,a.x-t.x))
-          line(-4,-5,2,0,3,'#e9fcff');line(2,0,-4,5,3,'#e9fcff')
-          ctx.restore()
-        }
+    roads(map,...palette)
+    for(const [i,a] of tiles.entries())for(const id of a.next){
+      const b=tiles[id],choice=s.phase==='route'&&start===a,lane=id>=map.outer||i>=map.outer
+      if(choice){
+        const u=(clock*1.33)%1
+        line(a.x,a.y,b.x,b.y,14,lane?'#149093':'#c78023')
+        circle(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,7,'white')
       }
-    }
-    if(s.phase==='route'){
-      const start=tiles[B.active(s).pos]
-      for(const [i,id] of start.next.entries()){
-        const dest=tiles[id],u=(clock*1.27)%1
-        const c=i?'#66fcff':yellow
-        line(start.x,start.y,dest.x,dest.y,11,c)
-        circle(start.x+u*(dest.x-start.x),start.y+u*(dest.y-start.y),8,'white')
-      }
+      chevron(a,b,lane,choice)
     }
     tiles.forEach((t,i)=>dock(s,t,i))
-    prize(tiles[s.chest],true);prize(tiles[s.supply],false)
-    if(s.flash!=null){
-      const t=tiles[s.flash]
-      circle(t.x,t.y-23,53+Math.sin(clock*5)*3,null,aqua,4)
-      prize(t,true)
-      text('限时',t.x,Math.max(14,t.y-66),18,aqua)
+    for(const lane of map.lanes||[]){
+      const {x,y}=tiles[lane.first]
+      box(x-45,y+35,90,27,10,'#092945','#80f7ff',2)
+      text('» 省'+lane.saved+'格',x,y+49,19,'#96ffff',null)
     }
+    const supply=tiles[s.supply]
+    box(supply.x-22,supply.y-50,44,43,9,'#fe61a5',ink,4)
+    text('★',supply.x,supply.y-28,30,yellow)
     B.boardFX.environment(s)
+    for(const e of s.cues||[])if(e.kind==='step'&&e.id===active.id&&s.tick-e.tick<19){
+      const k=1-(s.tick-e.tick)/19
+      circle(e.tx,e.ty,43,'#fff5ad44','#fffbb4',1+6*k,33)
+    }
     if(s.beast){
       const t=tiles[s.beast.pos]
       circle(t.x,t.y,36,'#608dff',ink,4,23)
       circle(t.x+18,t.y-5,6,'#fff',ink,3)
       text('≈',t.x-31,t.y,31,aqua)
     }
-    const list=s.players.filter(a=>a.hp).sort((a,b)=>(a.id===B.active(s).id)-(b.id===B.active(s).id))
+    const list=s.players.filter(a=>a.hp).sort((a,b)=>(a===active)-(b===active))
     const labels=[]
     for(const p of list){
       const a=tiles[p.pos],others=list.filter(q=>q.pos===p.pos),n=others.length,index=others.indexOf(p)
       const x=a.x+(index%4-(Math.min(n,4)-1)/2)*(n>2?29:42)
-      const y=a.y-18-37*Math.floor(index/4),current=p===B.active(s)
-      actor(p,x,y,current?70:n>2?42:57,current)
+      const y=Math.max(65,a.y-18-37*Math.floor(index/4)),current=p===active
+      const h=current?hop(s,p,x,y):null
+      actor(p,h?.x??x,h?.y??y,current?72:n>2?44:57,current,false,h)
       const pt=positions.get(p.id)
       labels.push({p,x:pt.x,y:pt.y,n,current})
     }
-    // Draw identifiers after bodies so a crowded dock cannot hide a seat number.
     for(const {p,x,y,n,current} of labels){
-      if(current)text('▼ P'+(p.id+1),x,Math.max(16,y-72+4*Math.sin(clock*6)),21,yellow)
-      else {
+      if(current)text('▼ P'+(p.id+1),x,Math.max(16,y-79+3*Math.sin(clock*6)),23,yellow)
+      else{
         const w=n>2?13:B.contrast?21:17
         box(x-w,y+9,w*2,19,8,ink,B.colors[p.color],2)
         text('P'+(p.id+1),x,y+19,14,'white',null,w*2-3)
@@ -194,6 +309,14 @@
       const {x,y}=s.rover
       circle(x,y,155,'#ff565b33','#fe536d',4);circle(x,y,22,'#413583',ink,4)
       text('!',x,y,27,yellow)
+    }
+    for(const i of [s.chest,s.flash])if(i!=null)prize(tiles[i],i===s.flash,list.some(p=>p.pos===i))
+    if(s.phase==='route'){
+      for(const [i,{to:id,direction}] of B.routeInfo(s,active).entries()){
+        const a=tiles[id],c=i?aqua:yellow
+        box(a.x-51,a.y+22,102,35,12,ink,c,3)
+        text(direction+' #'+id,a.x,a.y+40,24,c,null)
+      }
     }
     B.boardFX.finish(s)
   }
@@ -382,7 +505,7 @@
     }
   }
   let last=0,mode='',lastCanvas
-  B.draw=(canvas,s,time,focus=[])=>{
+  B.draw=(canvas,s,time,focus=[],pace=1)=>{
     B.paint.focus=focus
     const isMini=['count','play','intro'].includes(s.phase)
     const w=isMini?1000:1200,h=isMini?600:660
@@ -410,7 +533,8 @@
       shake-=frame*4.8
     }
     if(previousTick!==s.tick)changedAt=now
-    fraction=['walk','play'].includes(s.phase)?Math.min(1,(now-changedAt)*20):0
+    // Interpolate up to one missed 100 ms board update, never past this edge.
+    fraction=Math.min(s.phase==='walk'?Math.min(4,s.left):1,(now-changedAt)*20*pace)
     if(isMini)mini(s)
     else board(s)
     previousTick=s.tick

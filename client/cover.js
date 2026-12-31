@@ -37,7 +37,7 @@
   B.sky=()=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice">
     <defs>
     <radialGradient id="skyblue" cx=".65" cy=".52" r=".74">
-    <stop stop-color="#3b9fff"/><stop offset=".38" stop-color="#3546c4"/><stop offset=".75" stop-color="#25217b"/><stop offset="1" stop-color="#110f4b"/></radialGradient>
+    <stop stop-color="#197eaa"/><stop offset=".38" stop-color="#184880"/><stop offset=".75" stop-color="#142758"/><stop offset="1" stop-color="#0b1431"/></radialGradient>
     ${linear('moon','#ac6afb','#6545d7','#331872')}
     ${linear('cloud','#7b52df','#392689','#231461')}
     <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.5" fill="#fff" opacity=".16"/></pattern>
@@ -47,7 +47,7 @@
     ${path('M-50 453Q353 424 1015 200Q354 466 -50 453 M312 447Q1211 331 1660 60Q1216 395 312 447','#879aff30')}
     ${path('M-5 510Q1110 528 1640 158V406Q1029 620 -5 510','url(#dots)')}
     ${path('M0 961L1092 441L1601 595V960Z','#6131c440')}
-    ${dust(320,1600,960)}
+    ${dust(148,1600,960)}
     ${planet(75,146,-26,76,'#9755e9','#5937b4')}
     ${planet(1553,466,-24,112,'#f890ac','#c458ac')}
     ${[[385,55,-18],[1328,76,-28],[867,103,-20],[135,730,-32],[1565,611,-25],[61,339,-20],[1148,181,-38]].map(([x,y,a])=>g('translate('+x+' '+y+') rotate('+a+')',path('M0 -3L200 0L0 3','#8fd9ffab')+star(0,0,9))).join('')}
@@ -66,20 +66,12 @@
     'M3 19H59V38Q56 66 45 86L65 110L48 129L32 106L13 135L0 113L18 87L0 64L15 47L30 64L36 41H3Z M61 28H98V2H122V28H137V51H122V114Q122 134 104 134H79L71 110H98V51H61Z M75 58L94 92L73 103L55 69Z'
   ]
   function logo(){
-    const letters=(fill,w=0,stroke)=>glyphs.map((d,i)=>g('translate('+i*142+' '+[0,-5,0,-2][i]+') rotate('+[-5,0,-3,4][i]+' 70 70)',
-      `<g fill-rule="evenodd">${path(d,fill||(i<2?'url(#gold)':'url(#snow)'),w,stroke)}</g>`)).join('')
-    const text=(color,w,stroke)=>`<text x="282" y="199" text-anchor="middle" font-family="Arial Black,DejaVu Sans,sans-serif" font-weight="1000" font-style="italic" font-size="44" textLength="433" lengthAdjust="spacingAndGlyphs" fill="${color}" stroke="${stroke}" stroke-width="${w}">BRAWL BUDDIES</text>`
-    return svg('-75 -68 722 338',`<defs>${linear('gold','#fff88b','#ffda29','#ff9f0e')}${linear('snow','#ffffff','#fffdf8','#addaff')}</defs>`+
-      g('rotate(-5 275 90) skewX(-7)',
-      path('M-22 110L-46 38L16 58L-9 -28L89 31L353 67L564 -29L550 57L618 23L568 149L417 197L85 190Z','#ff5f40',16)+
-      path('M-29 54L61 90L8 -7L116 77L536 59L559 -12L537 90L596 57L561 133Z','#ffd42c')+
-      g('translate(0 17)',letters(ink,28))+letters(ink,28)+g('translate(0 11)',letters('#db5b31',6))+
-      g('translate(0 5)',letters('#ec7946',5,'#9d3a55'))+letters(ink,7)+letters(null,1,'#fffbdc')+
-      path('M32 149L544 148L522 215L54 215Z','#e4346e',14)+
-      path('M45 157L535 155L523 191L55 201Z','#ff4c80')+text(ink,9,ink)+text('#fff',1,'white'))+
-      g('translate(8 179) rotate(-16) scale(1.16)',bolt())+
-      g('translate(579 145) rotate(16) scale(1.25)',bolt())+
-      star(411,-11,29,'#fff',5)+star(299,144,21)+star(83,16,21)+star(-33,47,22), 'logo')
+    const letters=(depth=false)=>glyphs.map((d,i)=>g('translate('+i*148+' 0)',
+      `<g fill-rule="evenodd">${path(d,depth?'#102c53':i<2?'url(#snow)':'url(#gold)',4,depth?'#071d38':'#dfffff')}</g>`)).join('')
+    return svg('-46 -30 690 272',`<defs>${linear('gold','#fffaca','#ffdf6b','#ffb237')}${linear('snow','#fff','#eaffff','#a2e7ff')}</defs>`+
+      g('skewX(-7)',g('translate(0 9)',letters(true))+letters())+
+      path('M6 183H71M504 183H564','none',5,'#71f8ec')+
+      '<text x="289" y="196" fill="#e8fcff" font-weight="900" font-size="36" font-family="Arial,sans-serif" letter-spacing="5" text-anchor="middle" textLength="395" lengthAdjust="spacingAndGlyphs">BRAWL BUDDIES</text>', 'logo')
   }
   function die(){
     const pip=(x,y)=>oval(x,y,15,16,'#a85126')+oval(x,y+4,14,12,'#632d42')
@@ -103,18 +95,20 @@
   function party(){
     let sparks=''
     const s={seed:9876}
-    for(let i=0;i<64;i++){
+    for(let i=0;i<15;i++){
       const x=B.rand(s)*1000,y=B.rand(s)*830
       const color=['#ff6795','#58f5ef','#ffd33c','#ab8afe'][i%4]
       sparks+=g('translate('+x+' '+y+') rotate('+i*53+') scale('+(B.rand(s)*.65+.5)+')',
         i%4===2?star(0,0,21,color):path('M-6 -9Q4 -1 -5 15H5Q15 -3 5 -11Z',color,2,'#222261'))
     }
     return svg('0 0 1000 880',
-      path('M553 392L938 687L629 557L876 788L537 547L710 789L483 528L313 818L384 527L95 645L322 466L7 381L370 378L203 136L453 316L534 70L551 306L891 109L654 359L983 319Z','#47dff860')+
-      path('M489 464L953 769L673 634L812 802L486 556L294 763L399 534L75 550L352 444L219 211L497 339L830 237Z','#76baff8c')+sparks+
+      oval(510,416,381,381,'#63dfff14',3,'#73ecff70')+
+      oval(510,416,369,369,'none',1,'#9efaffaf')+
+      g('rotate(-22 510 416)',oval(510,416,480,179,'none',9,'#50f3ff6a')+
+        oval(510,416,500,184,'none',2,'#a6f6ff9a'))+sparks+
       g('translate(242 225) rotate(-26) scale(.61)',g('',hero({hero:1,color:1,hat:0}),'float slow'))+
       g('translate(760 272) rotate(23) scale(-.62 .62)',g('',hero({hero:2,color:2,hat:0}),'float'))+
-      g('translate(484 405) rotate(-13) scale(1.14)',g('',hero({hero:0,color:0,hat:1}),'float lead'))+
+      g('translate(484 405) rotate(-13) scale(1.14)',g('',hero({hero:0,color:0,hat:1,mood:'focus'}),'float lead'))+
       g('translate(182 645) scale(.85)',g('',die(),'float'))+
       g('translate(812 668) scale(.79)',g('',bomb(),'float slow'))+
       star(248,486,24)+star(673,127,29)+star(700,601,25)+star(898,484,28)+star(352,702,18), 'party')
@@ -124,6 +118,6 @@
     <div class="brand" aria-label="损友派对 Brawl Buddies">${logo()}</div>
     <nav class="menu">${[['solo','play','单人开玩','gold'],['create','users','创建房间','blue'],['join','join','加入房间','purple'],['local','pad','本地同屏','pink']].map(([id,ic,label,c])=>
       `<button data-do="${id}" class="big ${c}">${B.icon(ic)}<span>${label}</span>${B.icon('next')}</button>`).join('')}</nav>
-    <div id="wardrobe"></div>
+    <div id="wardrobe"></div><div class="build">v${B.version}　·　4–8 人派对</div>
     </section>`
 })()

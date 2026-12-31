@@ -2,7 +2,7 @@
   const B=globalThis.BB,{esc,btn,avatar}=B
   const quotes=['爪印盖章，这座归我！','背鳍都在发光！','耳朵先到，也算我赢。','充完电，再来一轮！','把掌声装进口袋。','今天的浪花听我的。','两只手都快抱不下啦！','头顶又冒出一颗星。']
   B.victory=p=>`<div class="salute pose${p.hero}">
-    ${B.art.svg('-340 -295 720 625',B.art.hero(p))}</div>
+    ${B.art.svg('-340 -295 720 625',B.art.hero({...p,mood:"joy"}))}</div>
     <div class="quip">${quotes[p.hero]}</div>`
   const seat=i=>'P'+(i+1)
   B.faction=s=>{

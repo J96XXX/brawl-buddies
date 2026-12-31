@@ -88,17 +88,58 @@
     [795,212,'heal'],[920,248,'item'],[980,334,'hurt'],[915,419,'keys'],
     [785,448,'tune'],[640,469,'keys'],[500,461,'heal'],[365,439,'hurt']
   ],{1:[2,23],7:[8,27],12:[13,30],18:[19,34],21:[0,22],25:[26,5],29:[30,10],32:[33,16],35:[22,20]})
+  // Preserve legacy boards for old Workers, mixed rooms and saved matches.
+  const classic={...B.maps}
+  B.mapFor=s=>(s.rules.track===5?B.maps:classic)[s.rules.map]
+  // One clockwise circuit and two express lanes. Their end points rejoin the
+  // circuit before another choice. Tile IDs, hazards and paired plots survive.
+  const plans={
+    port: [13,30,21,  0,'跃迁桥','回港桥'],
+    post: [13,29, 0,-26,'顺风线','返程线'],
+    candy:[14,30, 0, 24,'冷凝带','装箱带'],
+    radio:[12,29, 0,-36,'上行线','下行线']
+  }
+  for(const [key,[east,split,west,bend,upper,lower]] of Object.entries(plans)){
+    const old=classic[key],{outer}=old
+    const tiles=old.tiles.map((a,i)=>({...a,next:[(i+1)%outer]}))
+    const set=(i,x,y)=>Object.assign(tiles[i],{x:Math.round(x),y:Math.round(y)})
+    set(0,160,489);set(1,98,385);set(2,98,255);set(3,158,148)
+    set(east-2,1042,148);set(east-1,1102,255);set(east,1102,395);set(east+1,1036,504)
+    const span=(start,end,x1,x2,y,arc)=>{
+      for(let i=start;i<=end;i++){
+        const k=(i-start)/(end-start)
+        set(i,x1+(x2-x1)*k,y+arc*Math.sin(Math.PI*k))
+      }
+    }
+    span(4,east-3,266,934,106,bend*.46)
+    span(east+2,outer-1,941,250,568,-bend*.46)
+    const lanes=[]
+    function lane(from,first,last,to,name,y,arc){
+      const saved=(to-from+outer)%outer-(last-first+2)
+      const lane={from,first,last,to,name,saved}
+      lanes.push(lane)
+      tiles[from].next.push(first)
+      for(let i=first;i<=last;i++){
+        tiles[i].next=[i===last?to:i+1]
+        tiles[i].lane=lane
+      }
+      span(first,last,from===2?248:965,from===2?961:west?312:246,y,arc)
+    }
+    lane(2,outer,split-1,east,upper,250,bend*.6)
+    lane(east,split,tiles.length-1,west,lower,405,-bend*.6)
+    B.maps[key]={...old,tiles,lanes}
+  }
   B.inPulse=(s,i)=>(i<B.maps.radio.outer)===s.sonar
   B.initEvent=s=>{
     if(s.rules.map==='radio')s.sonar=true
-    const e=B.maps[s.rules.map].event
+    const e=B.mapFor(s).event
     if(e.type==='patrol')s.patrol={pos:e.origin,dir:1}
     if(e.type==='tide')s.flood=false
   }
   B.roundEvent=s=>{
-    const {event:e,outer}=B.maps[s.rules.map]
+    const {event:e,outer}=B.mapFor(s)
     if(e.type==='sonar'){
-      const tiles=B.maps.radio.tiles
+      const tiles=B.mapFor(s).tiles
       let count=0
       for(const p of s.players){
         if(!p.hp||!B.inPulse(s,p.pos)||B.block(s,p))continue
@@ -125,7 +166,7 @@
     }
   }
   B.crossEvent=(s,p)=>{
-    const e=B.maps[s.rules.map].event
+    const e=B.mapFor(s).event
     if(s.patrol?.pos===p.pos)B.hit(s,p,30)
     if(s.flood&&e.low.includes(p.pos))B.hit(s,p,e.damage)
   }
